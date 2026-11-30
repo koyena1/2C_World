@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { AnimatedValue } from '../../components/page/AnimatedValue';
+import { AnimatedProgressBar, useReplayInView } from '../../components/page/MotionBits';
 import { downloadCsv, downloadText } from '../../utils/download';
 import { useRole } from '../../context/RoleContext';
 import { applyExportPolicy } from '../hr-ops/exportPolicyStore';
@@ -90,6 +91,16 @@ const ActionIconButton: React.FC<{
     </span>
   </span>
 );
+
+/** KPI-card share bar: fills 0 -> share% (900-1100ms ease-out, staggered by card) on load/refresh, eases to new values on data change. */
+const ShareBar: React.FC<{ share: number; tone: 'bad' | 'info' | 'good' | 'warn'; label: string; delay: number }> = ({ share, tone, label, delay }) => {
+  const { ref, inView } = useReplayInView<HTMLDivElement>(0.3);
+  return (
+    <div ref={ref} className="mt-auto">
+      <AnimatedProgressBar value={share} play={inView} tone={tone} label={label} duration={1000} delay={delay} className="h-1.5" />
+    </div>
+  );
+};
 
 export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
   onOpenCandidate360,
@@ -700,7 +711,7 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
       {/* STATUS OVERVIEW: four clickable cards that filter the table               */}
       {/* ========================================================================= */}
       <section aria-label="Offer letter status overview" className="cc-grid grid-cols-2 xl:grid-cols-4">
-        {summaryCards.map((card) => {
+        {summaryCards.map((card, cardIndex) => {
           const active = filters.statusCardFilter === card.key;
           const Icon = card.icon;
           const share = counts.total > 0 ? Math.round((card.count / counts.total) * 100) : 0;
@@ -744,9 +755,7 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
               {card.key === 'Sent' && <TrendBadge {...sentTrend} className="-mt-1" />}
               {card.key === 'Sent But Not Signed' && <TrendBadge {...sentNotSignedTrend} className="-mt-1" />}
 
-              <div className="cc-track h-1.5 rounded-full overflow-hidden mt-auto" role="progressbar" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} aria-label={`${card.label}: ${share}% of candidates`}>
-                <div className="tone-fill h-full rounded-full" style={{ width: `${share}%` }} />
-              </div>
+              <ShareBar share={share} tone={card.tone} label={`${card.label}: ${share}% of candidates`} delay={cardIndex * 135} />
 
               <div className="flex items-center justify-between text-[11px]">
                 <button

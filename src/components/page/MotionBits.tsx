@@ -67,7 +67,7 @@ export const AnimatedProgressBar: React.FC<{ value: number; play: boolean; tone?
   const target = Math.min(100, Math.max(0, value));
   return (
     <div
-      className={cn('cc-track h-2 rounded-full overflow-hidden', `tone-${tone}`, className)}
+      className={cn('cc-track rounded-full overflow-hidden', !className?.includes('h-') && 'h-2', `tone-${tone}`, className)}
       role="progressbar"
       aria-valuenow={Math.round(value)}
       aria-valuemin={0}

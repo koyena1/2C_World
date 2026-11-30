@@ -14,6 +14,8 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { AnimatedProgressBar, CountUp, useReplayInView } from '../../components/page/MotionBits';
 import { KpiCard } from '../../components/page/KpiCard';
 import { KpiDetailPanel, type KpiDetailData } from '../../components/page/KpiDetailPanel';
 import { useKpiDetail } from '../../hooks/useKpiDetail';
@@ -169,6 +171,10 @@ export const RegularizationSubmodule: React.FC<RegularizationSubmoduleProps> = (
     { Confirmed: 0, 'Pending client': 0, Blocked: 0 } as Record<FeasibilityStatus, number>,
   );
 
+  const reducedMotion = useReducedMotion();
+  const savedView = useReplayInView<HTMLDivElement>(0.3);
+  const feasView = useReplayInView<HTMLDivElement>(0.12);
+
   const savedMinutes = Math.max(0, Math.round(bulkRequests * MIN_PER_SINGLE - bulkActions * MIN_PER_BULK_ACTION));
   const bulkShare = Math.round((bulkRequests / Math.max(1, bulkRequests + individualRequests)) * 100);
 
@@ -306,21 +312,21 @@ export const RegularizationSubmodule: React.FC<RegularizationSubmoduleProps> = (
 
       {/* Manual work saved */}
       <SectionCard title="Manual work saved" subtitle="Bulk decisions replace one-by-one handling of the daily E-Sampark queue">
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-center">
+        <div ref={savedView.ref} className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-center">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="cc-muted">Handled through bulk actions</span>
-              <span className="cc-title font-semibold tabular-nums">{bulkShare}%</span>
+              <span className="cc-title font-semibold tabular-nums"><CountUp value={bulkShare} play={savedView.inView} suffix="%" /></span>
             </div>
-            <ProgressBar value={bulkShare} tone="good" label="Share of requests handled in bulk" />
+            <AnimatedProgressBar value={bulkShare} play={savedView.inView} tone="good" label="Share of requests handled in bulk" />
             <p className="cc-muted text-[11px]">
-              {bulkRequests} requests in {bulkActions} bulk actions, versus {individualRequests} handled individually (this week).
+              <CountUp value={bulkRequests} play={savedView.inView} /> requests in <CountUp value={bulkActions} play={savedView.inView} /> bulk actions, versus <CountUp value={individualRequests} play={savedView.inView} /> handled individually (this week).
             </p>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="tone-good tone-chip w-9 h-9 rounded-lg flex items-center justify-center"><Zap className="w-4 h-4" /></span>
+            <span className={`tone-good tone-chip w-9 h-9 rounded-lg flex items-center justify-center cc-icon-pulse${savedView.inView ? '' : ' cc-paused'}`}><Zap className="w-4 h-4" /></span>
             <div>
-              <div className="cc-title text-xl font-bold tabular-nums leading-none">~{savedMinutes} min</div>
+              <div className="cc-title text-xl font-bold tabular-nums leading-none"><CountUp value={savedMinutes} play={savedView.inView} prefix="~" suffix=" min" /></div>
               <div className="cc-muted text-[11px] mt-1">estimated reviewer time saved</div>
             </div>
           </div>
@@ -337,15 +343,24 @@ export const RegularizationSubmodule: React.FC<RegularizationSubmoduleProps> = (
           </button>
         }
       >
+        <div ref={feasView.ref}>
         <div className="space-y-2 mb-3">
           <div className="flex items-center justify-between text-xs">
             <span className="cc-muted">Overall readiness</span>
-            <span className="cc-title font-semibold tabular-nums">{readiness}%</span>
+            <span className="cc-title font-semibold tabular-nums"><CountUp value={readiness} play={feasView.inView} suffix="%" /></span>
           </div>
-          <ProgressBar value={readiness} tone={readiness >= 80 ? 'good' : readiness >= 50 ? 'warn' : 'bad'} label="Integration readiness" />
+          <AnimatedProgressBar value={readiness} play={feasView.inView} tone={readiness >= 80 ? 'good' : readiness >= 50 ? 'warn' : 'bad'} label="Integration readiness" />
           <div className="flex flex-wrap gap-2 pt-1">
-            {(Object.keys(feasibilityCounts) as FeasibilityStatus[]).map((s) => (
-              <Chip key={s} tone={FEASIBILITY_TONE[s]}>{feasibilityCounts[s]} {s}</Chip>
+            {(Object.keys(feasibilityCounts) as FeasibilityStatus[]).map((s, idx) => (
+              <motion.span
+                key={s}
+                className="cc-chip-hover"
+                initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={feasView.inView || reducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+                transition={feasView.inView ? { duration: 0.5, delay: 0.25 + idx * 0.15, ease: [0.22, 1, 0.36, 1] } : { duration: 0.15 }}
+              >
+                <Chip tone={FEASIBILITY_TONE[s]}>{feasibilityCounts[s]} {s}</Chip>
+              </motion.span>
             ))}
           </div>
         </div>
@@ -360,19 +375,26 @@ export const RegularizationSubmodule: React.FC<RegularizationSubmoduleProps> = (
                   <th>Owner</th>
                 </tr>
               </thead>
-              <tbody>
-                {FEASIBILITY_ITEMS.map((i) => (
-                  <tr key={i.id}>
+              <tbody className="cc-no-row-anim">
+                {FEASIBILITY_ITEMS.map((i, idx) => (
+                  <motion.tr
+                    key={i.id}
+                    className="cc-feas-row"
+                    initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                    animate={feasView.inView || reducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+                    transition={feasView.inView ? { duration: 0.45, delay: 0.5 + Math.min(idx, 10) * 0.06, ease: [0.22, 1, 0.36, 1] } : { duration: 0.15 }}
+                  >
                     <td className="whitespace-nowrap font-semibold">{i.group}</td>
                     <td className="min-w-[260px]">{i.item}</td>
-                    <td><Chip tone={FEASIBILITY_TONE[i.status]}>{i.status}</Chip></td>
+                    <td><span className="cc-chip-hover"><Chip tone={FEASIBILITY_TONE[i.status]}>{i.status}</Chip></span></td>
                     <td className="whitespace-nowrap">{i.owner}</td>
-                  </tr>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        </div>
         {feasibilityCounts.Blocked > 0 && (
           <div className="cc-callout tone-bad mt-3">
             <Link2 className="w-4 h-4 shrink-0 mt-0.5 tone-text" />

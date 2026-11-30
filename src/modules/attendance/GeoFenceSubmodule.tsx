@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import { 
   MapPin, 
   Plus, 
@@ -201,22 +202,22 @@ export const GeoFenceSubmodule: React.FC<GeoFenceSubmoduleProps> = ({ onShowToas
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <button type="button" onClick={() => toggle('sites')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('sites') ? 'cc-card-selected' : ''}`}>
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Total Defined Sites</span>
-          <span className="text-2xl font-bold text-slate-900 dark:text-white block font-mono mt-0.5">{locations.length}</span>
+          <span className="text-2xl font-bold text-slate-900 dark:text-white block font-mono mt-0.5"><AnimatedValue value={locations.length} /></span>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">Across 3 metropolitan hubs</span>
         </button>
         <button type="button" onClick={() => toggle('users')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('users') ? 'cc-card-selected' : ''}`}>
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Enrolled Mobile Users</span>
-          <span className="text-2xl font-bold text-sky-700 dark:text-sky-300 block font-mono mt-0.5">218</span>
+          <span className="text-2xl font-bold text-sky-700 dark:text-sky-300 block font-mono mt-0.5"><AnimatedValue value="218" /></span>
           <span className="text-[11px] text-sky-600 font-medium">GPS Geofence App enabled</span>
         </button>
         <button type="button" onClick={() => toggle('strict')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('strict') ? 'cc-card-selected' : ''}`}>
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Strict Enforcement</span>
-          <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 block font-mono mt-0.5">Active</span>
+          <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 block font-mono mt-0.5"><AnimatedValue value="Active" /></span>
           <span className="text-[11px] text-emerald-600 font-medium">Blocks punches outside radius</span>
         </button>
         <button type="button" onClick={() => toggle('wifi')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('wifi') ? 'cc-card-selected' : ''}`}>
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Wi-Fi Beacons</span>
-          <span className="text-2xl font-bold text-slate-800 dark:text-slate-100 block font-mono mt-0.5">3 SSIDs</span>
+          <span className="text-2xl font-bold text-slate-800 dark:text-slate-100 block font-mono mt-0.5"><AnimatedValue value="3 SSIDs" /></span>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">Secondary verification layer</span>
         </button>
       </div>

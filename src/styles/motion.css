@@ -1,0 +1,185 @@
+/*
+ * Portal-wide motion system.
+ * One place for every entrance / hover / press / overlay animation. Edit the tokens below to retune the whole app.
+ *
+ * How it works
+ *  - Pure CSS animations run when an element is inserted into the DOM, so they play on page open / refresh /
+ *    navigation and never replay on ordinary React re-renders (the DOM node is reused).
+ *  - Entrance animations use `backwards` fill: no transform/opacity is left behind afterwards, so layout,
+ *    stacking contexts and fixed-position tooltips are unaffected once the animation ends.
+ *  - Transforms are visual only (no layout shift). Colors, spacing and typography are never touched.
+ *  - Everything lives in `@media (prefers-reduced-motion: no-preference)`: users who ask for reduced motion get none.
+ *  - Rules sit in `@layer components` / `@layer base`, so any Tailwind utility on an element still wins.
+ *
+ * Opt-in helpers for new components: .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale (+ --cc-i for stagger index).
+ */
+
+:root {
+  --cc-motion-fast: 200ms;
+  --cc-motion-base: 480ms;
+  --cc-motion-slow: 420ms;
+  --cc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cc-stagger-step: 70ms;
+}
+
+@keyframes cc-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cc-fade-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes cc-row-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes cc-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes cc-slide-in-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @layer components {
+    /* ---- Stagger index (first 8 siblings), only on elements that animate ---- */
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale) {
+      --cc-i: 0;
+    }
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale):nth-child(2) { --cc-i: 1; }
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale):nth-child(3) { --cc-i: 2; }
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale):nth-child(4) { --cc-i: 3; }
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale):nth-child(5) { --cc-i: 4; }
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale):nth-child(6) { --cc-i: 5; }
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale):nth-child(7) { --cc-i: 6; }
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade, .cc-anim-fade-up, .cc-anim-scale):nth-child(n + 8) { --cc-i: 7; }
+
+    /* ---- KPI / dashboard cards and page sections: fade in with a slight upward movement, staggered ---- */
+    :is(.cc-stack > :not(.fixed), .cc-card:not(.fixed *), .ops-tile:not(.fixed *):not(.pipeline-tile), .cc-card-link:not(.cc-card):not(.fixed *), .cc-anim-fade-up) {
+      animation: cc-fade-up var(--cc-motion-base) var(--cc-ease) backwards;
+      animation-delay: calc(var(--cc-i, 0) * var(--cc-stagger-step));
+    }
+    .cc-anim-fade {
+      animation: cc-fade var(--cc-motion-base) ease-out backwards;
+      animation-delay: calc(var(--cc-i, 0) * var(--cc-stagger-step));
+    }
+    .cc-anim-scale {
+      animation: cc-pop var(--cc-motion-base) var(--cc-ease) backwards;
+      animation-delay: calc(var(--cc-i, 0) * var(--cc-stagger-step));
+    }
+
+    /* ---- Tables: rows fade in (first 12 only, short stagger) so long tables are usable immediately ---- */
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(-n + 12) {
+      animation: cc-row-in 320ms var(--cc-ease) backwards;
+      animation-delay: calc(var(--cc-row, 0) * 35ms);
+    }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(2) { --cc-row: 1; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(3) { --cc-row: 2; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(4) { --cc-row: 3; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(5) { --cc-row: 4; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(6) { --cc-row: 5; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(7) { --cc-row: 6; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(8) { --cc-row: 7; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(9) { --cc-row: 8; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(10) { --cc-row: 9; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(11) { --cc-row: 10; }
+    table tbody:not(.cc-no-row-anim) > tr:nth-child(12) { --cc-row: 11; }
+
+    /* ---- Modals & drawers: backdrop fades, dialog scales up gently, drawers slide in ---- */
+    .fixed.inset-0:not(.fixed *):not([aria-label="Navigation menu"]) {
+      animation: cc-fade var(--cc-motion-fast) ease-out backwards;
+    }
+    .fixed.inset-0.items-center.justify-center:not(.fixed *) > :not(.fixed):not(.absolute) {
+      animation: cc-pop var(--cc-motion-base) var(--cc-ease) backwards;
+    }
+    .fixed.inset-0.justify-end:not(.items-center):not(.fixed *) > :not(.fixed):not(.absolute) {
+      animation: cc-slide-in-right var(--cc-motion-base) var(--cc-ease) backwards;
+    }
+  }
+
+  @layer base {
+    /* ---- Buttons & interactive elements: smooth hover / focus / press ---- */
+    button,
+    [role="button"],
+    a,
+    select,
+    input,
+    textarea,
+    summary {
+      transition-property: color, background-color, border-color, box-shadow, outline-color, opacity, filter, scale;
+      transition-duration: var(--cc-motion-fast);
+      transition-timing-function: ease;
+    }
+    button:not(:disabled):active,
+    [role="button"]:not([aria-disabled="true"]):active {
+      scale: 0.98;
+    }
+    button:disabled {
+      transition-property: none;
+    }
+  }
+}
+
+/* Candidate Pipeline summary tiles (Overall Conversion / Total Drop-off): subtle lift + shadow on hover.
+   Colors are handled by the shared .ops-tile hover; this only adds movement and depth. */
+@media (prefers-reduced-motion: no-preference) {
+  .pipeline-tile {
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 260ms var(--cc-ease), transform 260ms var(--cc-ease);
+  }
+  .pipeline-tile:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--cc-card-shadow-hover);
+  }
+  .pipeline-tile:active {
+    transform: translateY(-1px);
+  }
+}
+
+/* Attendance > Regularization: Manual Work Saved + Integration Feasibility */
+.cc-feas-row td { transition: background-color 200ms ease; }
+.cc-feas-row:hover td { background-color: var(--cc-row-hover); }
+.cc-chip-hover { display: inline-flex; }
+.cc-chip-hover > * { transition: transform 200ms var(--cc-ease), box-shadow 200ms ease, filter 200ms ease; }
+.cc-chip-hover:hover > * { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.25); }
+@media (prefers-reduced-motion: no-preference) {
+  /* Subtle, slow pulse for the lightning icon */
+  @keyframes cc-icon-pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+    50% { transform: scale(1.08); box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 14%, transparent); }
+  }
+  .cc-icon-pulse { animation: cc-icon-pulse 2.4s ease-in-out infinite; }
+  .cc-icon-pulse.cc-paused { animation-play-state: paused; }
+}
+
+/* Progress-bar highlight: a soft light band sweeps across the fill once as it advances. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cc-bar-sheen {
+    from { transform: translateX(-120%); }
+    to { transform: translateX(320%); }
+  }
+  .cc-bar-sheen {
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: cc-bar-sheen 900ms ease-out 150ms both;
+    pointer-events: none;
+  }
+}
+
+/* Holiday year view: date tooltip eases in */
+@media (prefers-reduced-motion: no-preference) {
+  .cc-date-tip { animation: cc-fade 160ms ease-out; }
+}
+
+/* Exit documentation progress cells: the track thickens and the fill brightens on hover (visual only, no layout shift) */
+.cc-progress-hover .cc-track { transition: transform 220ms var(--cc-ease), box-shadow 220ms ease; transform-origin: center; }
+.cc-progress-hover:hover .cc-track { transform: scaleY(1.5); box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 10%, transparent); }
+.cc-progress-hover:hover .cc-track > div { filter: brightness(1.1); }

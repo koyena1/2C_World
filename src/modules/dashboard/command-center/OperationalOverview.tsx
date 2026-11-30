@@ -13,6 +13,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { AnimatedValue } from '../../../components/page/AnimatedValue';
 import { TrendBadge } from '../../../components/page/TrendBadge';
 import { KpiDetailPanel } from '../../../components/page/KpiDetailPanel';
 import { useKpiDetail } from '../../../hooks/useKpiDetail';
@@ -125,7 +126,7 @@ export const OperationalOverview: React.FC<OperationalOverviewProps> = ({ kpis, 
                   <s.icon className="w-3.5 h-3.5" aria-hidden />
                 </span>
               </span>
-              <span className="cc-title text-xl font-bold tabular-nums leading-none">{s.value}</span>
+              <span className="cc-title text-xl font-bold tabular-nums leading-none"><AnimatedValue value={s.value} /></span>
               <span className="cc-muted text-[10px] leading-snug">{s.detail}</span>
               {s.trend && <TrendBadge {...s.trend} />}
             </button>

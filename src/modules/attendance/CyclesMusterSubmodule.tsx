@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import { 
   Building2, 
   MapPin, 
@@ -996,28 +997,28 @@ export const CyclesMusterSubmodule: React.FC<CyclesMusterSubmoduleProps> = ({
                 <button type="button" onClick={() => toggle('dPresent')} className={`cc-card-hover bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('dPresent') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Present On Duty</span>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono">5 Staff</span>
+                    <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono"><AnimatedValue value="5 Staff" /></span>
                   </div>
                   <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium block mt-0.5">83.3% On Time</span>
                 </button>
                 <button type="button" onClick={() => toggle('dAbsent')} className={`cc-card-hover bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('dAbsent') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Absent Today</span>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-xl font-bold text-rose-600 dark:text-rose-400 font-mono">1 Staff</span>
+                    <span className="text-xl font-bold text-rose-600 dark:text-rose-400 font-mono"><AnimatedValue value="1 Staff" /></span>
                   </div>
                   <span className="text-[11px] text-rose-500 dark:text-rose-400 font-medium block mt-0.5">Unplanned</span>
                 </button>
                 <button type="button" onClick={() => toggle('dLate')} className={`cc-card-hover bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('dLate') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Late Arrivals</span>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono">2 Staff</span>
+                    <span className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono"><AnimatedValue value="2 Staff" /></span>
                   </div>
                   <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium block mt-0.5">Exceeded Grace Window</span>
                 </button>
                 <button type="button" onClick={() => toggle('dLeave')} className={`cc-card-hover bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs cc-card-link cursor-pointer text-left ${isActive('dLeave') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">On Approved Leave</span>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-xl font-bold text-indigo-700 dark:text-indigo-400 font-mono">1 Staff</span>
+                    <span className="text-xl font-bold text-indigo-700 dark:text-indigo-400 font-mono"><AnimatedValue value="1 Staff" /></span>
                   </div>
                   <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block mt-0.5">Earned Leave (EL)</span>
                 </button>
@@ -1507,22 +1508,22 @@ export const CyclesMusterSubmodule: React.FC<CyclesMusterSubmoduleProps> = ({
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <button type="button" onClick={() => toggle('mEmp')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1 cc-card-link cursor-pointer text-left ${isActive('mEmp') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Total Employees</span>
-                  <span className="text-2xl font-bold text-slate-900 dark:text-white block font-mono">142</span>
+                  <span className="text-2xl font-bold text-slate-900 dark:text-white block font-mono"><AnimatedValue value="142" /></span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">Active rostered headcount for August</span>
                 </button>
                 <button type="button" onClick={() => toggle('mPresent')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1 cc-card-link cursor-pointer text-left ${isActive('mPresent') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Total Present</span>
-                  <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 block font-mono">3,218 Days</span>
+                  <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 block font-mono"><AnimatedValue value="3,218 Days" /></span>
                   <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">89.2% Overall Attendance Rate</span>
                 </button>
                 <button type="button" onClick={() => toggle('mAbsent')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1 cc-card-link cursor-pointer text-left ${isActive('mAbsent') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Total Absent</span>
-                  <span className="text-2xl font-bold text-rose-600 dark:text-rose-400 block font-mono">184 Days</span>
+                  <span className="text-2xl font-bold text-rose-600 dark:text-rose-400 block font-mono"><AnimatedValue value="184 Days" /></span>
                   <span className="text-[11px] text-rose-500 dark:text-rose-400 font-medium">5.1% Total Absenteeism</span>
                 </button>
                 <button type="button" onClick={() => toggle('mHours')} className={`cc-card-hover bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1 cc-card-link cursor-pointer text-left ${isActive('mHours') ? 'cc-card-selected' : ''}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 block">Avg Work Hours</span>
-                  <span className="text-2xl font-bold text-slate-800 dark:text-slate-200 block font-mono">08h 42m / Day</span>
+                  <span className="text-2xl font-bold text-slate-800 dark:text-slate-200 block font-mono"><AnimatedValue value="08h 42m / Day" /></span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">Compliant (≥ 8h statutory rule)</span>
                 </button>
               </div>

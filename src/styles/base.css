@@ -67,7 +67,7 @@ select option {
 
 /* Dropdown / popover entrance. `backwards` so no transform lingers afterwards. */
 .dropdown-pop {
-  animation: dropdown-pop 140ms ease-out backwards;
+  animation: dropdown-pop 200ms var(--cc-ease, ease-out) backwards;
 }
 
 @keyframes dropdown-pop {

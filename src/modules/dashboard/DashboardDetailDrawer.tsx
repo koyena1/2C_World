@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import {
   X,
   UserCheck,
@@ -441,22 +442,22 @@ export const DashboardDetailDrawer: React.FC<DashboardDetailDrawerProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">Pending Reviews</span>
-                    <span className="text-xl font-bold font-mono text-amber-500">23</span>
+                    <span className="text-xl font-bold font-mono text-amber-500"><AnimatedValue value="23" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">Physical proofs uploaded</span>
                   </div>
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">KYC Mismatches</span>
-                    <span className="text-xl font-bold font-mono text-rose-500">17</span>
+                    <span className="text-xl font-bold font-mono text-rose-500"><AnimatedValue value="17" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">Name/DOB discrepancy</span>
                   </div>
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">Bank Penny Drops</span>
-                    <span className="text-xl font-bold font-mono text-rose-400">4 Failed</span>
+                    <span className="text-xl font-bold font-mono text-rose-400"><AnimatedValue value="4 Failed" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">₹1 test rejected by NPCI</span>
                   </div>
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">Rejection Rate</span>
-                    <span className="text-xl font-bold font-mono text-sky-400">6.4%</span>
+                    <span className="text-xl font-bold font-mono text-sky-400"><AnimatedValue value="6.4%" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">Re-upload requested</span>
                   </div>
                 </div>
@@ -537,25 +538,25 @@ export const DashboardDetailDrawer: React.FC<DashboardDetailDrawerProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">Rolled Out / Sent</span>
-                    <span className="text-xl font-bold font-mono text-sky-400">54</span>
+                    <span className="text-xl font-bold font-mono text-sky-400"><AnimatedValue value="54" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">Dispatched to pool</span>
                   </div>
 
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">Not Sent</span>
-                    <span className="text-xl font-bold font-mono text-rose-400">18</span>
+                    <span className="text-xl font-bold font-mono text-rose-400"><AnimatedValue value="18" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">Ready for rollout</span>
                   </div>
 
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">Pending</span>
-                    <span className="text-xl font-bold font-mono text-purple-400">4</span>
+                    <span className="text-xl font-bold font-mono text-purple-400"><AnimatedValue value="4" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">Drafting / Approval</span>
                   </div>
 
                   <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
                     <span className="text-[10px] text-slate-400 font-semibold uppercase block">Sent But Not Signed</span>
-                    <span className="text-xl font-bold font-mono text-amber-400">12</span>
+                    <span className="text-xl font-bold font-mono text-amber-400"><AnimatedValue value="12" /></span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">Awaiting eSign</span>
                   </div>
                 </div>

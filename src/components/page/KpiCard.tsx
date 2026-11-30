@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { AnimatedValue } from './AnimatedValue';
 import { TrendBadge } from './TrendBadge';
 import type { TrendInput } from '../../utils/trends';
 
@@ -32,7 +33,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({ label, value, detail, trend, i
         </span>
       </div>
       <div>
-        <div className="cc-title text-2xl sm:text-3xl font-bold tracking-tight leading-none tabular-nums">{value}</div>
+        <div className="cc-title text-2xl sm:text-3xl font-bold tracking-tight leading-none tabular-nums"><AnimatedValue value={value} /></div>
         {detail && <p className="cc-muted text-[10px] sm:text-[11px] mt-1 sm:mt-2 leading-snug line-clamp-2 sm:line-clamp-none">{detail}</p>}
         {trend && <TrendBadge {...trend} className={detail ? 'mt-1' : 'mt-1 sm:mt-2'} />}
       </div>

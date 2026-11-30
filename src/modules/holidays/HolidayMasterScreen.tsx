@@ -17,6 +17,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { HolidayCalendar, HolidayMasterItem } from '../../data/mockHolidayMasterData';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import { HolidayYearView } from './HolidayYearView';
 import { useKpiDetail } from '../../hooks/useKpiDetail';
 import { KpiDetailPanel, type KpiDetailData } from '../../components/page/KpiDetailPanel';
@@ -259,7 +260,7 @@ export const HolidayMasterScreen: React.FC<HolidayMasterScreenProps> = ({
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-3xl font-black text-sky-950 dark:text-sky-100 font-mono">
-              {activeCalendar.policy.totalPooled}
+              <AnimatedValue value={activeCalendar.policy.totalPooled} />
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Days</span>
           </div>
@@ -278,7 +279,7 @@ export const HolidayMasterScreen: React.FC<HolidayMasterScreenProps> = ({
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-3xl font-black text-emerald-900 dark:text-emerald-200 font-mono">
-              {activeCalendar.policy.mandatoryCount}
+              <AnimatedValue value={activeCalendar.policy.mandatoryCount} />
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">/ {mandatoryCount} configured</span>
           </div>
@@ -297,7 +298,7 @@ export const HolidayMasterScreen: React.FC<HolidayMasterScreenProps> = ({
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-3xl font-black text-amber-900 dark:text-amber-200 font-mono">
-              {activeCalendar.policy.choicePool}
+              <AnimatedValue value={activeCalendar.policy.choicePool} />
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Choices allowed</span>
           </div>
@@ -316,7 +317,7 @@ export const HolidayMasterScreen: React.FC<HolidayMasterScreenProps> = ({
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="text-3xl font-black text-slate-900 dark:text-white font-mono">
-              {activeCalendar.policy.optionalAvailable}
+              <AnimatedValue value={activeCalendar.policy.optionalAvailable} />
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">/ {optionalCount} in catalog</span>
           </div>

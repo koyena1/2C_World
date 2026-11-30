@@ -11,6 +11,8 @@ import { useToast } from '../../hooks/useToast';
 import { useRole, useFeatureAccess } from '../../context/RoleContext';
 import { logAudit } from '../hr-ops/auditStore';
 import { DASHBOARD_REFERENCE_DATE } from '../dashboard/dashboard.metrics';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
+import { MeterBlock, Reveal } from '../../components/page/MotionBits';
 import { Chip, ProgressBar } from '../dashboard/command-center/shared';
 import {
   ENROL_STATUSES,
@@ -220,7 +222,7 @@ export const InsuranceTab: React.FC<{ candidates: Candidate[] }> = ({ candidates
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-            {clientPlans.map((p) => {
+            {clientPlans.map((p, pi) => {
               const health = policyHealth(p);
               const split = premiumSplit(p);
               const mine = enrolments.filter((e) => e.planId === p.id && clientCandidates.some((c) => c.id === e.candidateId));
@@ -231,10 +233,12 @@ export const InsuranceTab: React.FC<{ candidates: Candidate[] }> = ({ candidates
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Chip tone="info">{p.type}</Chip>
-                        <Chip tone={health.status === 'Active' ? 'good' : health.status === 'Expiring soon' ? 'warn' : 'bad'}>
-                          {health.status === 'Expired' ? 'Expired' : health.status === 'Expiring soon' ? `Expires in ${health.daysLeft} days` : 'Active'}
-                        </Chip>
+                        <Reveal delay={150 + Math.min(pi, 7) * 70}><Chip tone="info">{p.type}</Chip></Reveal>
+                        <Reveal delay={250 + Math.min(pi, 7) * 70}>
+                          <Chip tone={health.status === 'Active' ? 'good' : health.status === 'Expiring soon' ? 'warn' : 'bad'}>
+                            {health.status === 'Expired' ? 'Expired' : health.status === 'Expiring soon' ? `Expires in ${health.daysLeft} days` : 'Active'}
+                          </Chip>
+                        </Reveal>
                       </div>
                       <p className="cc-title text-sm font-bold mt-1.5">{p.name}</p>
                       <p className="cc-muted text-[11px]">{PLAN_TYPE_LABEL[p.type]} · Policy {p.policyNo}</p>
@@ -256,19 +260,17 @@ export const InsuranceTab: React.FC<{ candidates: Candidate[] }> = ({ candidates
                     ].map(([k, v]) => (
                       <div key={k} className="min-w-0">
                         <dt className="cc-muted text-[10px] font-semibold">{k}</dt>
-                        <dd className="cc-title font-medium break-words">{v}</dd>
+                        <dd className="cc-title font-medium break-words"><AnimatedValue value={v} /></dd>
                       </div>
                     ))}
                   </dl>
-                  <div>
-                    <div className="flex justify-between text-[11px] mb-1">
-                      <span className="cc-muted">
-                        {enrolled} of {clientCandidates.length} employees enrolled
-                      </span>
-                      <span className="cc-title font-semibold tabular-nums">{pct}%</span>
-                    </div>
-                    <ProgressBar value={pct} tone={pct >= 80 ? 'good' : pct >= 50 ? 'info' : 'warn'} label={`${p.name} enrolment`} />
-                  </div>
+                  <MeterBlock
+                    value={pct}
+                    tone={pct >= 80 ? 'good' : pct >= 50 ? 'info' : 'warn'}
+                    label={`${p.name} enrolment`}
+                    delay={200 + Math.min(pi, 7) * 70}
+                    caption={<>{enrolled} of {clientCandidates.length} employees enrolled</>}
+                  />
                 </div>
               );
             })}
@@ -315,7 +317,7 @@ export const InsuranceTab: React.FC<{ candidates: Candidate[] }> = ({ candidates
                   </td>
                 </tr>
               )}
-              {rows.slice(0, limit).map((e) => {
+              {rows.slice(0, limit).map((e, ei) => {
                 const cand = candidates.find((c) => c.id === e.candidateId)!;
                 const plan = plans.find((p) => p.id === e.planId)!;
                 return (
@@ -328,7 +330,7 @@ export const InsuranceTab: React.FC<{ candidates: Candidate[] }> = ({ candidates
                       {plan.name} <span className="cc-muted">({plan.type})</span>
                     </td>
                     <td>
-                      <Chip tone={STATUS_TONE[e.status]}>{e.status}</Chip>
+                      <Reveal delay={150 + Math.min(ei, 12) * 35}><Chip tone={STATUS_TONE[e.status]}>{e.status}</Chip></Reveal>
                       {e.optOutReason && <span className="cc-muted block text-[10px] mt-0.5 max-w-[14rem] whitespace-normal">{e.optOutReason}</span>}
                     </td>
                     <td className="min-w-[10rem]">

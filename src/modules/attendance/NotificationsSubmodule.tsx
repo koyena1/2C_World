@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { AnimatedProgressBar, CountUp, useReplayInView } from '../../components/page/MotionBits';
 import { Bell, Mail, MessageSquare, Send, Smartphone } from 'lucide-react';
 import { SectionCard } from '../../components/page/SectionCard';
 import { KpiDetailPanel, type KpiDetailData } from '../../components/page/KpiDetailPanel';
@@ -65,6 +67,9 @@ export const NotificationsSubmodule: React.FC<NotificationsSubmoduleProps> = ({ 
   const selected = events.find((e) => e.id === selectedId) ?? events[0];
   const draftText = draft[selected.id] ?? selected.template;
   const dirty = draftText !== selected.template;
+
+  const reducedMotion = useReducedMotion();
+  const buildView = useReplayInView<HTMLDivElement>(0.3);
 
   const total = events.length;
   const completed = events.filter((e) => e.status === 'Live').length;
@@ -156,17 +161,23 @@ export const NotificationsSubmodule: React.FC<NotificationsSubmoduleProps> = ({ 
 
       {/* Progress summary */}
       <SectionCard title="Build progress" subtitle="Tracked against the attendance notification list">
-        <div className="space-y-2">
+        <div ref={buildView.ref} className="space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="cc-title font-semibold">{completed} of {total} notifications completed</span>
-            <span className="cc-muted tabular-nums">{Math.round((completed / total) * 100)}%</span>
+            <span className="cc-title font-semibold"><CountUp value={completed} play={buildView.inView} /> of {total} notifications completed</span>
+            <span className="cc-muted tabular-nums"><CountUp value={Math.round((completed / total) * 100)} play={buildView.inView} suffix="%" /></span>
           </div>
-          <ProgressBar value={(completed / total) * 100} tone="good" label="Notifications completed" />
+          <AnimatedProgressBar value={(completed / total) * 100} play={buildView.inView} shimmer tone="good" label="Notifications completed" />
           <div className="flex flex-wrap gap-2 pt-1">
-            {counts.map(({ s, n }) => (
-              <button key={s} type="button" onClick={() => toggle(s)} aria-pressed={isActive(s)} className={cn('rounded-full cursor-pointer', isActive(s) && 'ring-2 ring-[var(--cc-accent)]')}>
+            {counts.map(({ s, n }, idx) => (
+              <motion.button
+                key={s}
+                type="button"
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.85 }}
+                animate={buildView.inView || reducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.85 }}
+                transition={buildView.inView ? { duration: 0.5, delay: 0.35 + idx * 0.15, ease: [0.22, 1, 0.36, 1] } : { duration: 0.15 }}
+                onClick={() => toggle(s)} aria-pressed={isActive(s)} className={cn('rounded-full cursor-pointer', isActive(s) && 'ring-2 ring-[var(--cc-accent)]')}>
                 <Chip tone={STATUS_TONE[s]}>{n} {s}</Chip>
-              </button>
+              </motion.button>
             ))}
           </div>
         </div>

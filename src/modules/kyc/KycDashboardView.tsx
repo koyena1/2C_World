@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import { Users, CheckCircle2, Clock, XCircle, Percent, Hourglass } from 'lucide-react';
 import type { Candidate } from '../../types/onboarding';
 import { PageHeader } from '../../components/page/PageHeader';
@@ -70,7 +71,7 @@ const StatusDonut: React.FC<{ slices: DonutSlice[]; total: number }> = ({ slices
               })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="cc-title text-xl font-bold leading-none tabular-nums">{total}</span>
+          <span className="cc-title text-xl font-bold leading-none tabular-nums"><AnimatedValue value={total} /></span>
           <span className="cc-muted text-[10px] font-semibold uppercase tracking-wide mt-1">checks</span>
         </div>
       </div>

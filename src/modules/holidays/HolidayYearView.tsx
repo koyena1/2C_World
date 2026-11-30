@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { useReplayInView } from '../../components/page/MotionBits';
 import { Calendar as CalendarIcon, Info, Star, ChevronLeft, ChevronRight } from 'lucide-react';
 import { HolidayMasterItem } from '../../data/mockHolidayMasterData';
 
@@ -8,11 +10,31 @@ interface HolidayYearViewProps {
   onSelectHoliday?: (holiday: HolidayMasterItem) => void;
 }
 
+/** One month card: fades up (staggered by month) each time it enters the viewport; children receive the in-view flag. */
+const MonthCard: React.FC<{ index: number; className: string; children: (inView: boolean) => React.ReactNode }> = ({ index, className, children }) => {
+  const reduced = useReducedMotion();
+  const { ref, inView } = useReplayInView<HTMLDivElement>(0.15);
+  // Stagger by position within a row of up to 4 cards, so lower rows do not wait for the whole year.
+  const delay = (index % 4) * 0.08 + Math.floor(index / 4) * 0.04;
+  return (
+    <motion.div
+      ref={ref}
+      className={className}
+      initial={reduced ? false : { opacity: 0, y: 16 }}
+      animate={inView || reduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+      transition={inView ? { duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] } : { duration: 0.15 }}
+    >
+      {children(inView)}
+    </motion.div>
+  );
+};
+
 export const HolidayYearView: React.FC<HolidayYearViewProps> = ({
   year,
   holidays,
   onSelectHoliday,
 }) => {
+  const reduced = useReducedMotion();
   const [selectedHolidayInfo, setSelectedHolidayInfo] = useState<HolidayMasterItem | null>(null);
 
   const monthNames = [
@@ -38,8 +60,11 @@ export const HolidayYearView: React.FC<HolidayYearViewProps> = ({
       days.push(d);
     }
 
+    const monthHolidayDays = days.filter((d): d is number => d !== null && holidayDateMap.has(`${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`));
     return (
-      <div key={monthIndex} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-2xs">
+      <MonthCard key={monthIndex} index={monthIndex} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-2xs">
+        {(inView) => (
+        <>
         <div className="font-bold text-xs text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-2 mb-2 flex items-center justify-between">
           <span>{monthNames[monthIndex]}</span>
           <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">{year}</span>
@@ -70,25 +95,38 @@ export const HolidayYearView: React.FC<HolidayYearViewProps> = ({
 
             if (holiday) {
               const isMandatory = holiday.type === 'Mandatory';
+              const col = (firstDay + day - 1) % 7;
+              const tipPos = col >= 5 ? 'right-0' : col <= 1 ? 'left-0' : 'left-1/2 -translate-x-1/2';
+              const holidayOrder = monthHolidayDays.indexOf(day);
               return (
-                <button
+                <motion.button
                   key={dateKey}
                   type="button"
                   onClick={() => {
                     setSelectedHolidayInfo(holiday);
                     if (onSelectHoliday) onSelectHoliday(holiday);
                   }}
-                  className={`h-6 w-full rounded flex items-center justify-center font-bold text-[11px] transition-transform hover:scale-110 shadow-2xs relative group ${
+                  initial={reduced ? false : { opacity: 0, scale: 0.4 }}
+                  animate={inView || reduced ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.4 }}
+                  transition={inView ? { duration: 0.45, delay: 0.35 + holidayOrder * 0.07, ease: [0.34, 1.3, 0.64, 1] } : { duration: 0.12 }}
+                  whileHover={reduced ? undefined : { scale: 1.12, transition: { duration: 0.15 } }}
+                  whileTap={reduced ? undefined : { scale: 0.96 }}
+                  className={`h-6 w-full rounded flex items-center justify-center font-bold text-[11px] hover:shadow-md shadow-2xs relative group ${
                     isMandatory
                       ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                       : 'bg-amber-500 text-white hover:bg-amber-600'
                   }`}
-                  title={`${holiday.name} (${holiday.type})`}
+                  aria-label={`${holiday.name} (${holiday.type}), ${dateKey}`}
                 >
                   {day}
                   {/* Subtle marker dot */}
                   <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-white ring-1 ring-slate-900/20" />
-                </button>
+                  {/* Hover / focus tooltip (display:none when idle so it never adds scroll width) */}
+                  <span role="tooltip" className={`cc-date-tip hidden group-hover:block group-focus-visible:block absolute bottom-full mb-1.5 z-20 w-max max-w-[11rem] px-2 py-1 rounded-md bg-slate-900 text-white text-[10px] font-semibold leading-tight shadow-lg pointer-events-none ${tipPos}`}>
+                    {holiday.name}
+                    <span className="block font-medium text-slate-300">{holiday.type}</span>
+                  </span>
+                </motion.button>
               );
             }
 
@@ -106,7 +144,9 @@ export const HolidayYearView: React.FC<HolidayYearViewProps> = ({
             );
           })}
         </div>
-      </div>
+        </>
+        )}
+      </MonthCard>
     );
   };
 

@@ -8,6 +8,7 @@ import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import { useFeatureAccess, useRole } from '../../context/RoleContext';
+import { AnimatedProgressBar, CountUp, useReplayInView } from '../../components/page/MotionBits';
 import { Chip, ProgressBar, SectionCard } from '../dashboard/command-center/shared';
 import { formatAuditTime } from '../hr-ops/auditStore';
 import { useDocumentRules } from '../hr-ops/documentRulesStore';
@@ -19,6 +20,18 @@ import { AddExitDocsDialog, BulkExitDocsDialog } from './exits/ExitDocDialogs';
 import { Overlay, STATUS_TONE, ViewOnlyNote, formatKb } from './exits/ExitUi';
 
 const isOverdue = (c: ExitCase, pending: number) => pending > 0 && c.lwd !== null && c.lwd < EXIT_TODAY;
+
+/** Progress cell: the bar fills and the done-count counts up when the row is on screen (row by row), and again each time it re-enters. */
+const ExitProgressCell: React.FC<{ done: number; req: number; tone: 'good' | 'bad' | 'info'; label: string; index: number }> = ({ done, req, tone, label, index }) => {
+  const { ref, inView } = useReplayInView<HTMLDivElement>(0.5);
+  const delay = 0.15 + Math.min(index, 10) * 0.06;
+  return (
+    <div ref={ref} className="cc-progress-hover flex items-center gap-2">
+      <AnimatedProgressBar value={(done / req) * 100} play={inView} delay={delay * 1000} duration={700} tone={tone} className="flex-1 min-w-[80px]" label={label} />
+      <span className="tabular-nums cc-muted text-[11px]"><CountUp value={done} play={inView} delay={delay} duration={0.7} />/{req}</span>
+    </div>
+  );
+};
 
 export const ExitDocumentsTab: React.FC<{ candidates: Candidate[] }> = () => {
   const { actor } = useRole();
@@ -143,7 +156,7 @@ export const ExitDocumentsTab: React.FC<{ candidates: Candidate[] }> = () => {
             <thead><tr><th>Employee</th><th>Client</th><th>Exit type</th><th>LWD</th><th className="min-w-[160px]">Progress</th><th>Pending</th><th>Case status</th></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={7} className="cc-muted text-center py-6">No cases match these filters.</td></tr>}
-              {rows.map((t) => (
+              {rows.map((t, rowIdx) => (
                 <tr key={t.c.id} className="cursor-pointer" onClick={() => { setOpenId(t.c.id); setUploadErr(null); }}>
                   <td>
                     <button type="button" className="text-left" onClick={(e) => { e.stopPropagation(); setOpenId(t.c.id); setUploadErr(null); }}>
@@ -155,10 +168,7 @@ export const ExitDocumentsTab: React.FC<{ candidates: Candidate[] }> = () => {
                   <td className="whitespace-nowrap">{t.c.exitType}</td>
                   <td className="whitespace-nowrap">{formatExitDate(t.c.lwd)}</td>
                   <td>
-                    <div className="flex items-center gap-2">
-                      <ProgressBar value={(t.done / t.req) * 100} tone={t.pending === 0 ? 'good' : t.overdue ? 'bad' : 'info'} className="flex-1 min-w-[80px]" label={`${t.c.employee} documents`} />
-                      <span className="tabular-nums cc-muted text-[11px]">{t.done}/{t.req}</span>
-                    </div>
+                    <ExitProgressCell done={t.done} req={t.req} tone={t.pending === 0 ? 'good' : t.overdue ? 'bad' : 'info'} label={`${t.c.employee} documents`} index={rowIdx} />
                   </td>
                   <td className="whitespace-nowrap">
                     {t.pending === 0 ? <Chip tone="good">Complete</Chip> : <span className="inline-flex gap-1"><Chip tone="warn">{t.pending} pending</Chip>{t.overdue && <Chip tone="bad">Overdue</Chip>}</span>}

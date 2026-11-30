@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import { downloadCsv } from '../../utils/download';
 import { 
   Download, 
@@ -105,7 +106,7 @@ export const SelectionReportsView: React.FC<SelectionReportsViewProps> = ({
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono">{selectedCount}</span>
+            <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono"><AnimatedValue value={selectedCount} /></span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">employees opted</span>
           </div>
           <p className="text-[10px] text-emerald-700 dark:text-emerald-400 font-medium mt-1">
@@ -119,7 +120,7 @@ export const SelectionReportsView: React.FC<SelectionReportsViewProps> = ({
             <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-amber-700 dark:text-amber-300 font-mono">{pendingCount}</span>
+            <span className="text-2xl font-black text-amber-700 dark:text-amber-300 font-mono"><AnimatedValue value={pendingCount} /></span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">selection pending</span>
           </div>
           <p className="text-[10px] text-amber-700 dark:text-amber-400 font-medium mt-1">
@@ -133,7 +134,7 @@ export const SelectionReportsView: React.FC<SelectionReportsViewProps> = ({
             <UserX className="w-4 h-4 text-slate-400 dark:text-slate-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-800 dark:text-slate-200 font-mono">{notLinkedCount}</span>
+            <span className="text-2xl font-black text-slate-800 dark:text-slate-200 font-mono"><AnimatedValue value={notLinkedCount} /></span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">unassigned</span>
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-1">
@@ -147,7 +148,7 @@ export const SelectionReportsView: React.FC<SelectionReportsViewProps> = ({
             <Users className="w-4 h-4 text-sky-600 dark:text-sky-400" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-sky-900 dark:text-sky-100 font-mono">{totalCount}</span>
+            <span className="text-2xl font-black text-sky-900 dark:text-sky-100 font-mono"><AnimatedValue value={totalCount} /></span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">in region</span>
           </div>
           <p className="text-[10px] text-sky-700 dark:text-sky-400 font-medium mt-1">

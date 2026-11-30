@@ -11,6 +11,7 @@ import { useToast } from '../../hooks/useToast';
 import { useRole, useFeatureAccess } from '../../context/RoleContext';
 import { logAudit } from '../hr-ops/auditStore';
 import { DASHBOARD_REFERENCE_DATE } from '../dashboard/dashboard.metrics';
+import { MeterBlock, Reveal } from '../../components/page/MotionBits';
 import { Chip, ProgressBar } from '../dashboard/command-center/shared';
 import { cn } from '../../utils/cn';
 import {
@@ -131,7 +132,7 @@ export const ComplianceFormsTab: React.FC<{ candidates: Candidate[] }> = ({ cand
 
       <SectionCard title="Form catalogue" subtitle="Statutory forms filled online instead of on paper. Click a form to filter the list.">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {FORM_DEFS.map((f) => {
+          {FORM_DEFS.map((f, fi) => {
             const mine = allRows.filter((r) => r.formId === f.id);
             const done = mine.filter((r) => r.status === 'Verified').length;
             const waiting = mine.filter((r) => r.status === 'Submitted').length;
@@ -149,23 +150,23 @@ export const ComplianceFormsTab: React.FC<{ candidates: Candidate[] }> = ({ cand
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="cc-title text-sm font-bold leading-tight">{f.name}</p>
-                    <p className="cc-muted text-[11px] mt-0.5">
-                      {f.code} · {f.authority}
-                    </p>
+                    <Reveal as="div" delay={150 + Math.min(fi, 7) * 70}>
+                      <p className="cc-title text-sm font-bold leading-tight">{f.name}</p>
+                      <p className="cc-muted text-[11px] mt-0.5">
+                        {f.code} · {f.authority}
+                      </p>
+                    </Reveal>
                   </div>
-                  <Chip tone="muted">{f.appliesNote}</Chip>
+                  <Reveal delay={250 + Math.min(fi, 7) * 70}><Chip tone="muted">{f.appliesNote}</Chip></Reveal>
                 </div>
                 <p className="cc-muted text-[11px] leading-snug">{f.summary}</p>
-                <div>
-                  <div className="flex justify-between text-[11px] mb-1">
-                    <span className="cc-muted">
-                      {done} of {mine.length} verified{waiting ? ` · ${waiting} to review` : ''}
-                    </span>
-                    <span className="cc-title font-semibold tabular-nums">{pct}%</span>
-                  </div>
-                  <ProgressBar value={pct} tone={pct >= 70 ? 'good' : pct >= 40 ? 'info' : 'warn'} label={`${f.name} verified`} />
-                </div>
+                <MeterBlock
+                  value={pct}
+                  tone={pct >= 70 ? 'good' : pct >= 40 ? 'info' : 'warn'}
+                  label={`${f.name} verified`}
+                  delay={200 + Math.min(fi, 7) * 70}
+                  caption={<>{done} of {mine.length} verified{waiting ? ` · ${waiting} to review` : ''}</>}
+                />
               </button>
             );
           })}
@@ -234,7 +235,7 @@ export const ComplianceFormsTab: React.FC<{ candidates: Candidate[] }> = ({ cand
                   </td>
                 </tr>
               )}
-              {rows.slice(0, limit).map((r) => {
+              {rows.slice(0, limit).map((r, ri) => {
                 const def = formById(r.formId);
                 const canFill = canManage && r.status !== 'Submitted' && r.status !== 'Verified';
                 return (
@@ -243,7 +244,7 @@ export const ComplianceFormsTab: React.FC<{ candidates: Candidate[] }> = ({ cand
                     <td className="whitespace-nowrap">{r.candidate.clientName}</td>
                     <td className="whitespace-nowrap">{def.name}</td>
                     <td>
-                      <Chip tone={STATUS_TONE[r.status]}>{r.status}</Chip>
+                      <Reveal delay={150 + Math.min(ri, 12) * 35}><Chip tone={STATUS_TONE[r.status]}>{r.status}</Chip></Reveal>
                     </td>
                     <td className="whitespace-nowrap cc-muted">{r.submission ? fmtDate(r.submission.updatedAt) : '-'}</td>
                     <td className="text-right whitespace-nowrap">

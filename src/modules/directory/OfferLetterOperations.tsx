@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import { downloadCsv, downloadText } from '../../utils/download';
 import { useRole } from '../../context/RoleContext';
 import { applyExportPolicy } from '../hr-ops/exportPolicyStore';
@@ -732,7 +733,7 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
               </div>
 
               <div className="flex items-baseline gap-2">
-                <span className="cc-title text-2xl sm:text-3xl font-bold tracking-tight leading-none tabular-nums">{card.count}</span>
+                <span className="cc-title text-2xl sm:text-3xl font-bold tracking-tight leading-none tabular-nums"><AnimatedValue value={card.count} /></span>
                 <span className="cc-muted text-[10px] sm:text-[11px]">of {counts.total}<span className="hidden sm:inline"> candidates</span></span>
               </div>
 

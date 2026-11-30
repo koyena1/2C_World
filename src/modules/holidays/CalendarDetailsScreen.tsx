@@ -22,6 +22,7 @@ import {
   HolidayMasterItem, 
   HolidayEmployeeRecord 
 } from '../../data/mockHolidayMasterData';
+import { AnimatedValue } from '../../components/page/AnimatedValue';
 import { HolidayYearView } from './HolidayYearView';
 import { SelectionReportsView } from './SelectionReportsView';
 import { useKpiDetail } from '../../hooks/useKpiDetail';
@@ -187,7 +188,7 @@ export const CalendarDetailsScreen: React.FC<CalendarDetailsScreenProps> = ({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-black text-sky-950 dark:text-sky-100 font-mono">
-              {calendar.policy.totalPooled}
+              <AnimatedValue value={calendar.policy.totalPooled} />
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Days entitlement</span>
           </div>
@@ -206,7 +207,7 @@ export const CalendarDetailsScreen: React.FC<CalendarDetailsScreenProps> = ({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-black text-emerald-900 dark:text-emerald-200 font-mono">
-              {calendar.policy.mandatoryCount}
+              <AnimatedValue value={calendar.policy.mandatoryCount} />
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">/ {mandatoryHolidays.length} configured</span>
           </div>
@@ -225,7 +226,7 @@ export const CalendarDetailsScreen: React.FC<CalendarDetailsScreenProps> = ({
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-3xl font-black text-amber-900 dark:text-amber-200 font-mono">
-              {calendar.policy.choicePool}
+              <AnimatedValue value={calendar.policy.choicePool} />
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">of {calendar.policy.optionalAvailable} Available</span>
           </div>

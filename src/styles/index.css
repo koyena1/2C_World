@@ -3,6 +3,7 @@
 @import "./design-system.css";
 @import "./responsive.css";
 @import "./sidebar.css";
+@import "./motion.css";
 @import "./base.css";
 
 @custom-variant dark (&:where(.dark, .dark *));

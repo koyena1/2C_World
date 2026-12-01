@@ -4,19 +4,24 @@
  * and styles/sidebar.css).
  */
 import {
+  Briefcase,
+  Building2,
   Calendar,
   CalendarCheck,
   FileSignature,
   FileText,
   GraduationCap,
+  Factory,
   IdCard,
   LifeBuoy,
   LayoutDashboard,
+  MapPin,
   Settings,
   ShieldCheck,
   UploadCloud,
   UserCheck,
   UserPlus,
+  UserRound,
   Wallet,
   Scale,
   Users,
@@ -106,6 +111,18 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         viewId: 'id-cards',
         icon: IdCard,
       },
+    ],
+  },
+  {
+    id: 'client-management',
+    title: 'Client Management',
+    icon: Building2,
+    items: [
+      { id: 'clients', label: 'Client List', viewId: 'clients', icon: Building2 },
+      { id: 'client-locations', label: 'Client Locations', viewId: 'client-locations', icon: MapPin },
+      { id: 'client-vacancies', label: 'Vacancy Manage', viewId: 'client-vacancies', icon: Briefcase },
+      { id: 'client-spocs', label: 'SPOC Manage', viewId: 'client-spocs', icon: UserRound },
+      { id: 'client-industries', label: 'Clients Industry', viewId: 'client-industries', icon: Factory },
     ],
   },
   {

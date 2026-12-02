@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
 import { AnimatedValue } from '../../components/page/AnimatedValue';
+import { AnimatedProgressBar, useReplayInView } from '../../components/page/MotionBits';
 import { Users, CheckCircle2, Clock, XCircle, Percent, Hourglass } from 'lucide-react';
 import type { Candidate } from '../../types/onboarding';
 import { PageHeader } from '../../components/page/PageHeader';
@@ -10,7 +12,7 @@ import { useKpiDetail } from '../../hooks/useKpiDetail';
 import { SectionCard } from '../../components/page/SectionCard';
 import { type DonutSlice } from '../../components/page/DonutChart';
 import { SelectMenu } from '../../components/ui/SelectMenu';
-import { Chip, ProgressBar } from '../dashboard/command-center/shared';
+import { Chip } from '../dashboard/command-center/shared';
 import { ShieldCheck } from 'lucide-react';
 import {
   AGING_BUCKETS,
@@ -34,6 +36,54 @@ const DOC_LABEL: Record<string, string> = {
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 const count = (rows: KycFlatRow[], bucket: KycFlatRow['bucket']) => rows.filter((r) => r.bucket === bucket).length;
 
+/** Like useReplayInView but latches: plays once when first scrolled into view and never restarts on re-entry. */
+function usePlayOnce<T extends HTMLElement>(amount = 0.3) {
+  const { ref, inView } = useReplayInView<T>(amount);
+  const [played, setPlayed] = useState(false);
+  useEffect(() => {
+    if (inView) setPlayed(true);
+  }, [inView]);
+  return { ref, play: played };
+}
+
+const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/** Funnel item: light fill = submitted, solid fill = verified; both grow from 0 once when in view. */
+const FunnelItem: React.FC<{ submittedPct: number; verifiedPct: number; label: string; header: React.ReactNode; caption: React.ReactNode }> = ({
+  submittedPct,
+  verifiedPct,
+  label,
+  header,
+  caption,
+}) => {
+  const reduced = useReducedMotion();
+  const { ref, play } = usePlayOnce<HTMLLIElement>(0.3);
+  const on = reduced || play;
+  const t = (d: number) => (reduced ? 'none' : `width 800ms ${EASE_OUT} ${d}ms`);
+  return (
+    <li ref={ref} className="min-w-0">
+      {header}
+      {/* one bar: track = all candidates, light fill = submitted, solid fill = verified */}
+      <div className="cc-track relative h-2 rounded-full overflow-hidden mt-1.5" role="img" aria-label={label}>
+        <div className="tone-info tone-fill absolute inset-y-0 left-0 rounded-full opacity-45" style={{ width: `${on ? submittedPct : 0}%`, transition: t(0) }} />
+        <div className="tone-good tone-fill absolute inset-y-0 left-0 rounded-full" style={{ width: `${on ? verifiedPct : 0}%`, transition: t(120) }} />
+      </div>
+      {caption}
+    </li>
+  );
+};
+
+/** Progress cell for the client table: bar fills once when in view, percentage counts up. */
+const RateCell: React.FC<{ rate: number; label: string; warnFrom?: number }> = ({ rate, label, warnFrom = 50 }) => {
+  const { ref, play } = usePlayOnce<HTMLDivElement>(0.3);
+  return (
+    <div ref={ref} className="flex items-center gap-2">
+      <AnimatedProgressBar value={rate} play={play} tone={rate >= 80 ? 'good' : rate >= warnFrom ? 'warn' : 'bad'} className="flex-1" label={label} />
+      <span className="tabular-nums w-9 text-right"><AnimatedValue value={`${rate}%`} /></span>
+    </div>
+  );
+};
+
 const RING_R = 40;
 const RING_C = 2 * Math.PI * RING_R;
 const SEGMENT_GAP = 2.5;
@@ -41,9 +91,13 @@ const SEGMENT_GAP = 2.5;
 /** Compact ring + aligned legend for the KYC status mix: thin rounded segments with small gaps, total in the centre. */
 const StatusDonut: React.FC<{ slices: DonutSlice[]; total: number }> = ({ slices, total }) => {
   let offset = 0;
+  let idx = 0;
+  const reduced = useReducedMotion();
+  const { ref, play } = usePlayOnce<HTMLDivElement>(0.3);
+  const on = reduced || play;
   return (
     <div className="flex flex-col min-[420px]:flex-row items-center justify-center gap-3 sm:gap-5 w-full">
-      <div className="relative w-28 h-28 shrink-0">
+      <div ref={ref} className="relative w-28 h-28 shrink-0">
         <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90" role="img" aria-label="KYC status distribution">
           <circle cx="50" cy="50" r={RING_R} fill="none" strokeWidth="9" style={{ stroke: 'var(--cc-track)' }} />
           {total > 0 &&
@@ -61,11 +115,16 @@ const StatusDonut: React.FC<{ slices: DonutSlice[]; total: number }> = ({ slices
                     fill="none"
                     strokeWidth="9"
                     strokeLinecap="round"
-                    strokeDasharray={`${length} ${RING_C - length}`}
+                    strokeDasharray={`${on ? length : 0} ${RING_C - (on ? length : 0)}`}
                     strokeDashoffset={-(offset + SEGMENT_GAP / 2)}
-                    style={{ stroke: `var(--cc-${sl.tone})` }}
+                    style={{
+                      stroke: `var(--cc-${sl.tone})`,
+                      opacity: on ? 1 : 0,
+                      transition: reduced ? 'none' : `stroke-dasharray 900ms ${EASE_OUT} ${idx * 140}ms, opacity 120ms linear ${idx * 140}ms`,
+                    }}
                   />
                 );
+                idx += 1;
                 offset += full;
                 return circle;
               })}
@@ -209,6 +268,7 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
     count: pendingRows.filter((r) => r.ageDays >= b.min && r.ageDays <= b.max).length,
   }));
   const maxAging = Math.max(1, ...aging.map((a) => a.count));
+  const { ref: agingRef, play: agingPlay } = usePlayOnce<HTMLDivElement>(0.2);
   const oldest = [...pendingRows].sort((a, b) => b.ageDays - a.ageDays).slice(0, 5);
 
   const fieldRows = KYC_DATA_FIELDS.map((f) => {
@@ -258,25 +318,24 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
                 const submittedPct = pct(f.submitted, f.total);
                 const verifiedPct = pct(f.verified, f.total);
                 return (
-                  <li key={f.doc} className="min-w-0">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="cc-title text-xs font-semibold">{DOC_LABEL[f.doc]}</span>
-                      <span className="tone-good tone-text text-xs font-bold tabular-nums">{verifiedPct}% verified</span>
-                    </div>
-                    {/* one bar: track = all candidates, light fill = submitted, solid fill = verified */}
-                    <div
-                      className="cc-track relative h-2 rounded-full overflow-hidden mt-1.5"
-                      role="img"
-                      aria-label={`${DOC_LABEL[f.doc]}: ${f.submitted} of ${f.total} submitted, ${f.verified} verified${f.failed ? `, ${f.failed} failed` : ''}`}
-                    >
-                      <div className="tone-info tone-fill absolute inset-y-0 left-0 rounded-full opacity-45 transition-[width] duration-500" style={{ width: `${submittedPct}%` }} />
-                      <div className="tone-good tone-fill absolute inset-y-0 left-0 rounded-full transition-[width] duration-500" style={{ width: `${verifiedPct}%` }} />
-                    </div>
-                    <p className="cc-muted text-[11px] mt-1 tabular-nums">
-                      {f.submitted}/{f.total} submitted · {f.verified} verified
-                      {f.failed ? <span className="tone-bad tone-text font-semibold"> · {f.failed} failed</span> : null}
-                    </p>
-                  </li>
+                  <FunnelItem
+                    key={f.doc}
+                    submittedPct={submittedPct}
+                    verifiedPct={verifiedPct}
+                    label={`${DOC_LABEL[f.doc]}: ${f.submitted} of ${f.total} submitted, ${f.verified} verified${f.failed ? `, ${f.failed} failed` : ''}`}
+                    header={
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="cc-title text-xs font-semibold">{DOC_LABEL[f.doc]}</span>
+                        <span className="tone-good tone-text text-xs font-bold tabular-nums"><AnimatedValue value={`${verifiedPct}%`} /> verified</span>
+                      </div>
+                    }
+                    caption={
+                      <p className="cc-muted text-[11px] mt-1 tabular-nums">
+                        {f.submitted}/{f.total} submitted · {f.verified} verified
+                        {f.failed ? <span className="tone-bad tone-text font-semibold"> · {f.failed} failed</span> : null}
+                      </p>
+                    }
+                  />
                 );
               })}
             </ul>
@@ -316,10 +375,7 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
                       <td className="text-right tabular-nums tone-bad tone-text font-semibold">{c.failed}</td>
                       <td className="text-right tabular-nums">{c.cleared}/{c.candidates}</td>
                       <td>
-                        <div className="flex items-center gap-2">
-                          <ProgressBar value={rate} tone={rate >= 80 ? 'good' : rate >= 50 ? 'warn' : 'bad'} className="flex-1" label={`${c.name} verified`} />
-                          <span className="tabular-nums w-9 text-right">{rate}%</span>
-                        </div>
+                        <RateCell rate={rate} label={`${c.name} verified`} />
                       </td>
                     </tr>
                   );
@@ -331,11 +387,11 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
 
         <div className="cc-grid grid-cols-1 lg:grid-cols-2">
           <SectionCard title="Aging of Pending Items" subtitle="Days since last update (as of 5 Oct 2026)">
-            <div className="space-y-3">
+            <div ref={agingRef} className="space-y-3">
               {aging.map((a, i) => (
                 <div key={a.key} className="flex items-center gap-3 text-xs">
                   <span className="w-20 shrink-0 cc-muted">{a.label}</span>
-                  <ProgressBar value={(a.count / maxAging) * 100} tone={i === 0 ? 'info' : i === 1 ? 'teal' : i === 2 ? 'warn' : 'bad'} className="flex-1" label={a.label} />
+                  <AnimatedProgressBar value={(a.count / maxAging) * 100} play={agingPlay} delay={i * 120} duration={900} tone={i === 0 ? 'info' : i === 1 ? 'teal' : i === 2 ? 'warn' : 'bad'} className="flex-1" label={a.label} />
                   <span className="w-6 text-right tabular-nums cc-title font-semibold">{a.count}</span>
                 </div>
               ))}
@@ -375,10 +431,7 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
                       <td className="text-right tabular-nums">{f.populated}</td>
                       <td className="text-right tabular-nums">{f.missing}</td>
                       <td>
-                        <div className="flex items-center gap-2">
-                          <ProgressBar value={f.rate} tone={f.rate >= 80 ? 'good' : f.rate >= 40 ? 'warn' : 'bad'} className="flex-1" label={f.label} />
-                          <span className="tabular-nums w-9 text-right">{f.rate}%</span>
-                        </div>
+                        <RateCell rate={f.rate} warnFrom={40} label={f.label} />
                       </td>
                     </tr>
                   ))}

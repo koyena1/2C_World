@@ -27,6 +27,13 @@ const STATUS_TONE: Record<string, Tone> = {
   Mandatory: 'info',
   Optional: 'violet',
   Scheduled: 'info',
+  Draft: 'muted',
+  'Pending Approval': 'warn',
+  Approved: 'good',
+  Rejected: 'bad',
+  'Tier 1': 'violet',
+  'Tier 2': 'info',
+  'Tier 3': 'muted',
 };
 
 export const StatusChip: React.FC<{ status: string; className?: string }> = ({ status, className }) => (

@@ -10,6 +10,7 @@ import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import { useFeatureAccess, useRole } from '../../context/RoleContext';
 import { logAudit } from '../hr-ops/auditStore';
+import { CutoffPayoutSection } from './CutoffPayoutSection';
 
 const STEPS = ['Validate data', 'Lock attendance', 'Compute', 'Approve', 'Disburse'] as const;
 
@@ -148,6 +149,7 @@ export const PayrollPage: React.FC<{ candidates: Candidate[] }> = ({ candidates 
               </li>
             ))}
           </ol>
+          <p className="cc-muted text-[11px] mt-3">Attendance can also lock on its own, following each client's auto-lock rule in Cut-off &amp; payout cycle below.</p>
           {!canRun && <p className="cc-muted text-xs mt-3">View only for your role. An Admin runs payroll.</p>}
           {step === 0 && !done && failing.length > 0 && canRun && (
             <label className="flex items-start gap-2.5 cursor-pointer text-xs mt-3">
@@ -156,6 +158,8 @@ export const PayrollPage: React.FC<{ candidates: Candidate[] }> = ({ candidates 
             </label>
           )}
         </SectionCard>
+
+        <CutoffPayoutSection canEdit={canRun} showToast={showToast} />
 
         <SectionCard title="Employee validation" subtitle="Checks that must pass before an employee is paid">
           <div className="overflow-x-auto -mx-1">

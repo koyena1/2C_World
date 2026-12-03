@@ -17,6 +17,8 @@ import { AttendanceModule } from './modules/attendance/AttendanceModule';
 import { IdCardModule } from './modules/id-cards/IdCardModule';
 import { HolidayMastersModule } from './modules/holidays/HolidayMastersModule';
 import { ClientsModule, isClientView } from './modules/clients/ClientsModule';
+import { ContractsModule } from './modules/contracts/ContractsModule';
+import { LegalModule } from './modules/legal/LegalModule';
 import { UserSettingsModule } from './modules/user-settings/UserSettingsModule';
 import { MOCK_CANDIDATES } from './data/mockOnboardingData';
 import { INITIAL_DIRECTORY_FILTERS } from './data/directoryDefaults';
@@ -210,6 +212,10 @@ function AppContent() {
       )}
 
       {isClientView(currentView) && <ClientsModule key={currentView} view={currentView} onNavigate={handleSidebarNavigate} />}
+
+      {currentView === 'contracts' && <ContractsModule />}
+
+      {currentView === 'legal-entities' && <LegalModule />}
 
       {currentView === 'attendance' && <AttendanceModule />}
 

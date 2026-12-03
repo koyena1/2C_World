@@ -13,9 +13,11 @@ import {
   GraduationCap,
   Factory,
   IdCard,
+  Landmark,
   LifeBuoy,
   LayoutDashboard,
   MapPin,
+  ReceiptIndianRupee,
   Settings,
   ShieldCheck,
   UploadCloud,
@@ -118,7 +120,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
     title: 'Client Management',
     icon: Building2,
     items: [
-      { id: 'clients', label: 'Client List', viewId: 'clients', icon: Building2 },
+      { id: 'clients', label: 'Client List', viewId: 'clients', activeViews: ['clients', 'client-overview'], icon: Building2 },
       { id: 'client-locations', label: 'Client Locations', viewId: 'client-locations', icon: MapPin },
       { id: 'client-vacancies', label: 'Vacancy Manage', viewId: 'client-vacancies', icon: Briefcase },
       { id: 'client-spocs', label: 'SPOC Manage', viewId: 'client-spocs', icon: UserRound },
@@ -133,6 +135,18 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
     icon: Workflow,
     permanent: true,
     items: [
+      {
+        id: 'contracts',
+        label: 'Contracts & Billing',
+        viewId: 'contracts',
+        icon: ReceiptIndianRupee,
+      },
+      {
+        id: 'legal-entities',
+        label: 'Legal & Tax Entities',
+        viewId: 'legal-entities',
+        icon: Landmark,
+      },
       {
         id: 'attendance',
         label: 'Attendance & Cycles',

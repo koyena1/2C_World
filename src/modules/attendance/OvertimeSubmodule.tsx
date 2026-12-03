@@ -18,7 +18,12 @@ import {
   OvertimeConfigSettings, 
   OvertimeLogRecord, 
   INITIAL_OVERTIME_CONFIG, 
-  INITIAL_OVERTIME_RECORDS 
+  INITIAL_OVERTIME_RECORDS,
+  OT_CALCULATION_METHODS,
+  OT_ELIGIBLE_CATEGORIES,
+  type NapsOtPolicy,
+  type OtCalculationMethod,
+  type OtEligibleCategory
 } from '../../data/mockAttendanceData';
 
 import { SelectMenu } from '../../components/ui/SelectMenu';
@@ -39,9 +44,32 @@ export const OvertimeSubmodule: React.FC<OvertimeSubmoduleProps> = ({ onShowToas
   const [searchQuery, setSearchQuery] = useState('');
   const { activeId, toggle, close, isActive } = useKpiDetail<'total' | 'payout' | 'pending' | 'compoff'>();
 
-  const handleSaveConfig = () => {
-    onShowToast('Overtime calculation formula and rate multipliers saved successfully.');
+  const [configError, setConfigError] = useState<string | null>(null);
+
+  const validateConfig = (): string | null => {
+    const c = config;
+    const finite = (n: number) => Number.isFinite(n);
+    if (!finite(c.minQualifyingMinutes) || c.minQualifyingMinutes < 0 || c.minQualifyingMinutes > 240) return 'Minimum qualifying overtime must be between 0 and 240 minutes.';
+    for (const [label, v] of [['Weekday', c.rateMultiplierWeekday], ['Weekend', c.rateMultiplierWeekend], ['Holiday', c.rateMultiplierHoliday]] as const) {
+      if (!finite(v) || v < 1 || v > 4) return `${label} multiplier must be between 1.0x and 4.0x.`;
+    }
+    if (!finite(c.dailyMaxOtHours) || c.dailyMaxOtHours <= 0 || c.dailyMaxOtHours > 12) return 'Daily overtime cap must be above 0 and at most 12 hours.';
+    if (!finite(c.monthlyMaxOtHours) || c.monthlyMaxOtHours < c.dailyMaxOtHours || c.monthlyMaxOtHours > 200) return 'Monthly overtime cap must be at least the daily cap and at most 200 hours.';
+    if (c.overtimeEnabled && c.eligibleCategories.length === 0) return 'Select at least one employee category that is eligible for overtime.';
+    if (c.calculationMethod === 'Rounded to block' && ![5, 10, 15, 30].includes(c.autoRoundOffMinutes)) return 'Choose a rounding block of 5, 10, 15 or 30 minutes.';
+    if (c.napsOtPolicy === 'Permitted with Admin approval' && (!finite(c.napsMaxMonthlyOtHours) || c.napsMaxMonthlyOtHours <= 0 || c.napsMaxMonthlyOtHours > c.monthlyMaxOtHours)) return 'The apprentice (NAPS) monthly cap must be above 0 and not more than the monthly cap for other employees.';
+    return null;
   };
+
+  const handleSaveConfig = () => {
+    const error = validateConfig();
+    setConfigError(error);
+    if (error) return;
+    onShowToast('Overtime eligibility, calculation method and rate multipliers saved successfully.');
+  };
+
+  const toggleCategory = (cat: OtEligibleCategory) =>
+    setConfig({ ...config, eligibleCategories: config.eligibleCategories.includes(cat) ? config.eligibleCategories.filter(c => c !== cat) : [...config.eligibleCategories, cat] });
 
   const handleApprove = (recordId: string, name: string) => {
     setRecords(records.map(r => r.id === recordId ? {
@@ -334,6 +362,88 @@ export const OvertimeSubmodule: React.FC<OvertimeSubmoduleProps> = ({ onShowToas
             </div>
           </div>
 
+          {/* Eligibility, calculation method and holiday rate */}
+          <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <label className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.overtimeEnabled}
+                onChange={(e) => setConfig({ ...config, overtimeEnabled: e.target.checked })}
+                className="rounded border-slate-300 dark:border-slate-600 text-sky-600 focus:ring-sky-500 w-4 h-4 bg-white dark:bg-slate-700"
+              />
+              <div>
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">Overtime applies for this client</span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">Turn off to pay no overtime at all, whatever the punches show.</span>
+              </div>
+            </label>
+
+            <div className={config.overtimeEnabled ? '' : 'opacity-50 pointer-events-none'} aria-disabled={!config.overtimeEnabled}>
+              <p className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1.5">Eligible employee categories</p>
+              <div className="flex flex-wrap gap-2">
+                {OT_ELIGIBLE_CATEGORIES.map((cat) => {
+                  const on = config.eligibleCategories.includes(cat);
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleCategory(cat)}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${on ? 'bg-sky-100 dark:bg-sky-950/60 border-sky-400 dark:border-sky-700 text-sky-800 dark:text-sky-300' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}
+                    >
+                      {on && <Check className="w-3 h-3" />} {cat}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">NAPS apprentices are handled separately below.</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1.5">Calculation Method</label>
+                <SelectMenu
+                  value={config.calculationMethod}
+                  onChange={(e) => setConfig({ ...config, calculationMethod: e.target.value as OtCalculationMethod })}
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-2 text-xs"
+                >
+                  {OT_CALCULATION_METHODS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.value}
+                    </option>
+                  ))}
+                </SelectMenu>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{OT_CALCULATION_METHODS.find((m) => m.value === config.calculationMethod)?.hint}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1.5">Holiday Multiplier</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={config.rateMultiplierHoliday}
+                  onChange={(e) => setConfig({ ...config, rateMultiplierHoliday: Number(e.target.value) })}
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-2 text-xs font-mono"
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Work on a declared holiday.</p>
+              </div>
+              {config.calculationMethod === 'Rounded to block' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1.5">Rounding Block (Minutes)</label>
+                  <SelectMenu
+                    value={String(config.autoRoundOffMinutes)}
+                    onChange={(e) => setConfig({ ...config, autoRoundOffMinutes: Number(e.target.value) })}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-2 text-xs font-mono"
+                  >
+                    {[5, 10, 15, 30].map((m) => (
+                      <option key={m} value={m}>
+                        {m} minutes
+                      </option>
+                    ))}
+                  </SelectMenu>
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div>
               <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1.5">
@@ -389,6 +499,45 @@ export const OvertimeSubmodule: React.FC<OvertimeSubmoduleProps> = ({ onShowToas
               </div>
             </label>
           </div>
+
+          <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">NAPS Apprentice Overtime Restriction</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Apprentices under NAPS have statutory limits on working hours, so overtime is restricted for them.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1.5">Overtime for Apprentices</label>
+                <SelectMenu
+                  value={config.napsOtPolicy}
+                  onChange={(e) => setConfig({ ...config, napsOtPolicy: e.target.value as NapsOtPolicy })}
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-2 text-xs"
+                >
+                  <option value="Not permitted">Not permitted</option>
+                  <option value="Permitted with Admin approval">Permitted with Admin approval</option>
+                </SelectMenu>
+              </div>
+              {config.napsOtPolicy === 'Permitted with Admin approval' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1.5">Apprentice Monthly Cap (Hours)</label>
+                  <input
+                    type="number"
+                    value={config.napsMaxMonthlyOtHours}
+                    onChange={(e) => setConfig({ ...config, napsMaxMonthlyOtHours: Number(e.target.value) })}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-2 text-xs font-mono"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Always needs Admin approval, whatever the pre-approval setting above.</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {configError && (
+            <div role="alert" className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg text-rose-800 dark:text-rose-300 text-xs font-medium flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
+              <span>{configError}</span>
+            </div>
+          )}
 
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
             <button

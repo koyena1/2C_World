@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { BadgeCheck, Briefcase, Building2, CheckCircle2, Download, Eye, ImagePlus, MapPin, Pencil, Plus, Power, PowerOff, Trash2, Users } from 'lucide-react';
+import { BadgeCheck, Building2, CheckCircle2, ClipboardList, Download, ImagePlus, MapPin, Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../components/page/PageHeader';
 import { PageBody } from '../../components/page/PageBody';
 import { KpiCard } from '../../components/page/KpiCard';
@@ -19,7 +19,7 @@ import {
   type MasterStatus,
   type VerificationStatus,
 } from '../../data/mockClientData';
-import { clientService, industryName, setClientFocus, useClientData } from './clientStore';
+import { clientService, industryName, setOverviewClient, useClientData } from './clientStore';
 import {
   ActionBtn,
   ConfirmDialog,
@@ -27,14 +27,12 @@ import {
   exportRowsCsv,
   Field,
   FilterBar,
-  formatDate,
   FormError,
   KpiGrid,
   Modal,
   PagerBar,
   RowActions,
   SearchBox,
-  SidePanel,
   StatusChip,
   usePaging,
 } from './ClientUi';
@@ -49,17 +47,23 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join('');
 
-export const ClientAvatar: React.FC<{ client: Pick<Client, 'name' | 'logo'>; size?: 'sm' | 'lg' }> = ({ client, size = 'sm' }) => (
-  <span className={cn('cc-accent-chip rounded-xl flex items-center justify-center shrink-0 overflow-hidden font-bold', size === 'sm' ? 'w-9 h-9 text-[11px]' : 'w-14 h-14 text-base')}>
-    {client.logo ? <img src={client.logo} alt="" className="w-full h-full object-contain bg-white" /> : initials(client.name)}
-  </span>
-);
+export const ClientAvatar: React.FC<{ client: Pick<Client, 'name' | 'logo'>; size?: 'sm' | 'lg' }> = ({ client, size = 'sm' }) => {
+  // Fall back to initials if the stored image cannot be decoded.
+  const [broken, setBroken] = useState<string | undefined>();
+  const showLogo = !!client.logo && broken !== client.logo;
+  return (
+    <span className={cn('cc-accent-chip rounded-xl flex items-center justify-center shrink-0 overflow-hidden font-bold', size === 'sm' ? 'w-9 h-9 text-[11px]' : 'w-14 h-14 text-base')}>
+      {showLogo ? <img src={client.logo} alt="" className="w-full h-full object-contain bg-white" onError={() => setBroken(client.logo)} /> : initials(client.name)}
+    </span>
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /* Add / edit                                                           */
 /* ------------------------------------------------------------------ */
 
-const ClientDialog: React.FC<{ client: Client | null; onClose: () => void; onSaved: (msg: string) => void }> = ({ client, onClose, onSaved }) => {
+/** Registration dialog: opened for "Add New Client" here, and for registration details from the Client Overview page. */
+export const ClientDialog: React.FC<{ client: Client | null; onClose: () => void; onSaved: (msg: string) => void; onCreated?: (id: string) => void }> = ({ client, onClose, onSaved, onCreated }) => {
   const data = useClientData();
   const fileRef = useRef<HTMLInputElement>(null);
   const [entityType, setEntityType] = useState<EntityType>(client?.entityType ?? 'Parent');
@@ -111,8 +115,9 @@ const ClientDialog: React.FC<{ client: Client | null; onClose: () => void; onSav
     };
     const res = client ? clientService.updateClient(client.id, input) : clientService.addClient(input);
     if (!res.ok) return setError(res.error);
-    onSaved(client ? `Client "${name.trim()}" updated.` : `Client "${name.trim()}" registered.`);
+    onSaved(client ? `Client "${name.trim()}" updated.` : `Client "${name.trim()}" registered. Complete its profile next.`);
     onClose();
+    if (!client && res.data) onCreated?.(res.data.id);
   };
 
   return (
@@ -264,91 +269,6 @@ const ClientDialog: React.FC<{ client: Client | null; onClose: () => void; onSav
 };
 
 /* ------------------------------------------------------------------ */
-/* View panel                                                           */
-/* ------------------------------------------------------------------ */
-
-const Detail: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="min-w-0">
-    <p className="cc-muted text-[10px] font-bold uppercase tracking-wider">{label}</p>
-    <div className="cc-title text-xs font-semibold mt-0.5 break-words">{children}</div>
-  </div>
-);
-
-const ClientViewPanel: React.FC<{ client: Client; onClose: () => void; onEdit: () => void; onOpen: (view: string) => void }> = ({ client, onClose, onEdit, onOpen }) => {
-  const data = useClientData();
-  const locations = data.locations.filter((l) => l.clientId === client.id);
-  const vacancies = data.vacancies.filter((v) => v.clientId === client.id);
-  const spocs = data.spocs.filter((s) => s.clientId === client.id);
-  const parent = data.clients.find((c) => c.id === client.parentId);
-  const children = data.clients.filter((c) => c.parentId === client.id);
-
-  const open = (view: string) => {
-    setClientFocus(client.id);
-    onOpen(view);
-  };
-
-  return (
-    <SidePanel title={client.name} subtitle={`${client.entityType} company · Registered ${formatDate(client.createdOn)}`} onClose={onClose}>
-      <div className="flex items-center gap-3">
-        <ClientAvatar client={client} size="lg" />
-        <div className="min-w-0">
-          <div className="flex flex-wrap gap-1.5">
-            <StatusChip status={client.status} />
-            <StatusChip status={client.verification} />
-          </div>
-          <p className="cc-muted text-[11px] mt-1.5">{client.legalEntity}</p>
-        </div>
-        <button type="button" className="cc-btn cc-btn-secondary ml-auto" onClick={onEdit}>
-          <Pencil className="w-3.5 h-3.5" /> Edit
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Detail label="Industry">{industryName(data, client.industryId)}</Detail>
-        <Detail label="Collar type">{client.collarType}</Detail>
-        <Detail label="Employee code">
-          {client.empCodePattern}
-          {client.empCodeStart} onwards
-        </Detail>
-        <Detail label="Parent company">{parent ? parent.name : client.entityType === 'Parent' ? 'This is a parent company' : '—'}</Detail>
-        <Detail label="Business verticals">{client.verticals.join(', ') || '—'}</Detail>
-        {children.length > 0 && <Detail label="Child entities">{children.map((c) => c.name).join(', ')}</Detail>}
-      </div>
-
-      {(
-        [
-          { title: 'Locations', icon: MapPin, view: 'client-locations', items: locations.map((l) => `${l.name} · ${l.city} (${l.status})`) },
-          { title: 'Vacancies', icon: Briefcase, view: 'client-vacancies', items: vacancies.map((v) => `${v.name} · ${v.openings} openings (${v.status})`) },
-          { title: 'SPOCs', icon: Users, view: 'client-spocs', items: spocs.map((s) => `${s.name} · ${s.type}`) },
-        ] as const
-      ).map((g) => (
-        <section key={g.title} className="cc-card p-3">
-          <header className="flex items-center justify-between gap-2 mb-2">
-            <h4 className="cc-title text-xs font-bold flex items-center gap-1.5">
-              <g.icon className="w-3.5 h-3.5" /> {g.title} ({g.items.length})
-            </h4>
-            <button type="button" className="text-[11px] font-semibold text-[var(--cc-accent)] hover:underline" onClick={() => open(g.view)}>
-              Manage
-            </button>
-          </header>
-          {g.items.length === 0 ? (
-            <p className="cc-muted text-[11px]">None yet.</p>
-          ) : (
-            <ul className="cc-divide max-h-40 overflow-y-auto">
-              {g.items.map((t) => (
-                <li key={t} className="py-1.5 text-[11px] cc-text">
-                  {t}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
-    </SidePanel>
-  );
-};
-
-/* ------------------------------------------------------------------ */
 /* Page                                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -361,8 +281,7 @@ export const ClientListPage: React.FC<{ onNavigate: (view: string) => void }> = 
   const [industry, setIndustry] = useState('all');
   const [collar, setCollar] = useState('all');
   const [editing, setEditing] = useState<Client | 'new' | null>(null);
-  const [viewing, setViewing] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<Client | null>(null);
+  const [confirm, setConfirm] = useState<{ client: Client; next: MasterStatus } | null>(null);
 
   const counts = useMemo(() => {
     const m: Record<string, { loc: number; vac: number; spoc: number }> = {};
@@ -387,14 +306,17 @@ export const ClientListPage: React.FC<{ onNavigate: (view: string) => void }> = 
 
   const { page, setPage, totalPages, pageItems } = usePaging(rows, `${search}|${status}|${verification}|${industry}|${collar}`);
 
+  const openOverview = (id: string, mode: 'view' | 'edit' = 'view') => {
+    setOverviewClient(id, mode);
+    onNavigate('client-overview');
+  };
+
   const apply = (c: Client, next: MasterStatus) => {
     clientService.setClientStatus(c.id, next);
     showToast(`${c.name} ${next === 'Active' ? 'activated' : 'deactivated'}.`);
   };
 
-  const requestDeactivate = (c: Client) => (counts[c.id] || data.clients.some((x) => x.parentId === c.id) ? setConfirm(c) : apply(c, 'Inactive'));
 
-  const viewed = viewing ? data.clients.find((c) => c.id === viewing) : undefined;
   const active = data.clients.filter((c) => c.status === 'Active').length;
   const verified = data.clients.filter((c) => c.verification === 'Verified').length;
 
@@ -509,12 +431,12 @@ export const ClientListPage: React.FC<{ onNavigate: (view: string) => void }> = 
                     </td>
                     <td>
                       <RowActions>
-                        <ActionBtn icon={<Eye className="w-3.5 h-3.5" />} label="View" onClick={() => setViewing(c.id)} />
+                        <ActionBtn icon={<ClipboardList className="w-3.5 h-3.5" />} label="Overview" onClick={() => openOverview(c.id, 'view')} />
                         <ActionBtn icon={<Pencil className="w-3.5 h-3.5" />} label="Edit" onClick={() => setEditing(c)} />
                         {c.status === 'Active' ? (
-                          <ActionBtn icon={<PowerOff className="w-3.5 h-3.5" />} label="Deactivate" tone="bad" onClick={() => requestDeactivate(c)} />
+                          <ActionBtn icon={<PowerOff className="w-3.5 h-3.5" />} label="Deactivate" tone="bad" onClick={() => setConfirm({ client: c, next: 'Inactive' })} />
                         ) : (
-                          <ActionBtn icon={<Power className="w-3.5 h-3.5" />} label="Activate" tone="good" onClick={() => apply(c, 'Active')} />
+                          <ActionBtn icon={<Power className="w-3.5 h-3.5" />} label="Activate" tone="good" onClick={() => setConfirm({ client: c, next: 'Active' })} />
                         )}
                       </RowActions>
                     </td>
@@ -527,33 +449,25 @@ export const ClientListPage: React.FC<{ onNavigate: (view: string) => void }> = 
         </SectionCard>
       </PageBody>
 
-      {editing && <ClientDialog client={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} />}
-      {viewed && (
-        <ClientViewPanel
-          client={viewed}
-          onClose={() => setViewing(null)}
-          onEdit={() => {
-            setViewing(null);
-            setEditing(viewed);
-          }}
-          onOpen={(view) => {
-            setViewing(null);
-            onNavigate(view);
-          }}
-        />
-      )}
+      {editing && <ClientDialog client={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} onCreated={(id) => openOverview(id, 'edit')} />}
       {confirm && (
         <ConfirmDialog
-          title="Deactivate client?"
-          danger
-          confirmLabel="Deactivate"
+          title={confirm.next === 'Inactive' ? 'Deactivate client?' : 'Activate client?'}
+          danger={confirm.next === 'Inactive'}
+          confirmLabel={confirm.next === 'Inactive' ? 'Deactivate' : 'Activate'}
           message={
-            <>
-              <strong>{confirm.name}</strong> has {counts[confirm.id]?.loc ?? 0} location(s), {counts[confirm.id]?.vac ?? 0} vacancy(ies) and {counts[confirm.id]?.spoc ?? 0} SPOC(s)
-              {data.clients.some((x) => x.parentId === confirm.id) ? ', and child entities' : ''}. Their records stay as they are, but this client will no longer be offered when adding new locations, vacancies or SPOCs.
-            </>
+            confirm.next === 'Inactive' ? (
+              <>
+                <strong>{confirm.client.name}</strong> has {counts[confirm.client.id]?.loc ?? 0} location(s), {counts[confirm.client.id]?.vac ?? 0} vacancy(ies) and {counts[confirm.client.id]?.spoc ?? 0} SPOC(s)
+                {data.clients.some((x) => x.parentId === confirm.client.id) ? ', and child entities' : ''}. Their records stay as they are, but this client will no longer be offered when adding new locations, vacancies or SPOCs.
+              </>
+            ) : (
+              <>
+                <strong>{confirm.client.name}</strong> will be active again and offered when adding new locations, vacancies and SPOCs.
+              </>
+            )
           }
-          onConfirm={() => apply(confirm, 'Inactive')}
+          onConfirm={() => apply(confirm.client, confirm.next)}
           onClose={() => setConfirm(null)}
         />
       )}

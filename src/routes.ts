@@ -16,6 +16,8 @@ export const VIEW_PATHS: Record<string, string> = {
   'client-vacancies': '/client-vacancies',
   'client-spocs': '/client-spocs',
   'client-industries': '/client-industries',
+  contracts: '/contracts-billing',
+  'legal-entities': '/legal-tax-entities',
   attendance: '/attendance',
   holidays: '/holiday-masters',
   'contract-exit': '/contract-exit',

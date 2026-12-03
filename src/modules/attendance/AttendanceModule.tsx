@@ -15,6 +15,7 @@ import { RosterSubmodule } from './RosterSubmodule';
 import { CyclesMusterSubmodule } from './CyclesMusterSubmodule';
 import { GeoFenceSubmodule } from './GeoFenceSubmodule';
 import { OvertimeSubmodule } from './OvertimeSubmodule';
+import { LeaveRulesSubmodule } from './LeaveRulesSubmodule';
 import { RegularizationSubmodule } from './RegularizationSubmodule';
 import { NotificationsSubmodule } from './NotificationsSubmodule';
 import { useFeatureAccess } from '../../context/RoleContext';
@@ -25,7 +26,7 @@ import {
 } from '../../data/mockAttendanceData';
 
 export const AttendanceModule: React.FC = () => {
-  // Navigation tabs: Settings | Shifts | Weekoff Patterns | Roster | Cycles | Geo Fence | Overtime Config
+  // Navigation tabs: Settings | Shifts | Weekoff Patterns | Roster | Cycles | Geo Fence | Overtime Config | Leave Rules
   const rootRef = useRef<HTMLDivElement>(null);
   useStackedTables(rootRef);
   const [activeTab, setActiveTab] = useState<string>('Cycles');
@@ -91,6 +92,7 @@ export const AttendanceModule: React.FC = () => {
     { id: 'Cycles', label: 'Cycles & Muster' },
     { id: 'Geo Fence', label: 'Geo Fence' },
     { id: 'Overtime Config', label: 'Overtime Config' },
+    { id: 'Leave Rules', label: 'Leave Rules' },
     ...(regularizationAccess !== 'none' ? [{ id: 'Regularization', label: 'Regularization' }] : []),
     ...(notificationsAccess !== 'none' ? [{ id: 'Notifications', label: 'Notifications' }] : []),
   ];
@@ -177,6 +179,10 @@ export const AttendanceModule: React.FC = () => {
 
         {activeTab === 'Overtime Config' && (
           <OvertimeSubmodule onShowToast={showToast} />
+        )}
+
+        {activeTab === 'Leave Rules' && (
+          <LeaveRulesSubmodule onShowToast={showToast} />
         )}
 
         {activeTab === 'Regularization' && regularizationAccess !== 'none' && (

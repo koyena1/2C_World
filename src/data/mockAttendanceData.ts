@@ -340,6 +340,15 @@ export interface DailyAttendanceRecord {
   lateMins: string;
 }
 
+/** Where a shift or leave type applies. Empty clientIds with scope "Selected" is not allowed; empty locationIds means every location of the selected clients. */
+export interface Applicability {
+  scope: 'All clients' | 'Selected';
+  clientIds: string[];
+  locationIds: string[];
+}
+
+export const ALL_CLIENTS: Applicability = { scope: 'All clients', clientIds: [], locationIds: [] };
+
 // Submodule 2: Shifts & Shift Muster
 export interface ShiftDefinition {
   id: string;
@@ -354,6 +363,12 @@ export interface ShiftDefinition {
   status: 'Active' | 'Inactive';
   assignedEmployees: number;
   isDefault?: boolean;
+  /** Night shift indicator (the shift crosses midnight or is worked overnight). */
+  isNight?: boolean;
+  /** Weekly off pattern (Weekoff Patterns tab) employees on this shift follow. */
+  weeklyOffPatternId?: string;
+  /** Clients and locations this shift can be assigned to. */
+  applicability?: Applicability;
 }
 
 // Submodule 3: Weekoff Patterns
@@ -500,8 +515,26 @@ export interface HolidayItem {
   year: number;
 }
 
+export type OtCalculationMethod = 'Actual minutes' | 'Rounded to block' | 'Whole hours only';
+export type OtEligibleCategory = 'Permanent' | 'Contract' | 'Probationer';
+export type NapsOtPolicy = 'Not permitted' | 'Permitted with Admin approval';
+export const OT_CALCULATION_METHODS: { value: OtCalculationMethod; hint: string }[] = [
+  { value: 'Actual minutes', hint: 'Every qualifying minute is paid' },
+  { value: 'Rounded to block', hint: 'Rounded to the nearest block set below (e.g. 15 minutes)' },
+  { value: 'Whole hours only', hint: 'Only completed hours are paid; the remainder is ignored' },
+];
+export const OT_ELIGIBLE_CATEGORIES: OtEligibleCategory[] = ['Permanent', 'Contract', 'Probationer'];
+
 // Submodule 8: Overtime Config & Records
 export interface OvertimeConfigSettings {
+  /** Master switch: overtime applies at all for this client. */
+  overtimeEnabled: boolean;
+  eligibleCategories: OtEligibleCategory[];
+  calculationMethod: OtCalculationMethod;
+  /** NAPS apprentices: overtime is restricted by the Apprentices Act. */
+  napsOtPolicy: NapsOtPolicy;
+  /** Monthly cap for apprentices when overtime is permitted with approval. */
+  napsMaxMonthlyOtHours: number;
   minQualifyingMinutes: number;
   rateMultiplierWeekday: number;
   rateMultiplierWeekend: number;
@@ -667,6 +700,8 @@ export const INITIAL_SHIFTS: ShiftDefinition[] = [
     status: 'Active',
     assignedEmployees: 86,
     isDefault: true,
+    weeklyOffPatternId: 'wo-1',
+    applicability: ALL_CLIENTS,
   },
   {
     id: 'shift-2',
@@ -680,6 +715,8 @@ export const INITIAL_SHIFTS: ShiftDefinition[] = [
     halfDayThreshold: '04h 00m',
     status: 'Active',
     assignedEmployees: 32,
+    weeklyOffPatternId: 'wo-2',
+    applicability: { scope: 'Selected', clientIds: ['client-tcs', 'client-infosys'], locationIds: [] },
   },
   {
     id: 'shift-3',
@@ -693,6 +730,8 @@ export const INITIAL_SHIFTS: ShiftDefinition[] = [
     halfDayThreshold: '04h 00m',
     status: 'Active',
     assignedEmployees: 18,
+    weeklyOffPatternId: 'wo-1',
+    applicability: { scope: 'Selected', clientIds: ['client-2coms'], locationIds: ['loc-hyd', 'loc-blr'] },
   },
   {
     id: 'shift-4',
@@ -706,6 +745,9 @@ export const INITIAL_SHIFTS: ShiftDefinition[] = [
     halfDayThreshold: '04h 00m',
     status: 'Active',
     assignedEmployees: 6,
+    isNight: true,
+    weeklyOffPatternId: 'wo-3',
+    applicability: { scope: 'Selected', clientIds: ['client-2coms'], locationIds: ['loc-hyd'] },
   },
 ];
 
@@ -1301,6 +1343,11 @@ export const INITIAL_HOLIDAYS_2026: HolidayItem[] = [
 ];
 
 export const INITIAL_OVERTIME_CONFIG: OvertimeConfigSettings = {
+  overtimeEnabled: true,
+  eligibleCategories: ['Permanent', 'Contract'],
+  calculationMethod: 'Rounded to block',
+  napsOtPolicy: 'Not permitted',
+  napsMaxMonthlyOtHours: 8,
   minQualifyingMinutes: 60,
   rateMultiplierWeekday: 1.5,
   rateMultiplierWeekend: 2.0,
@@ -1497,4 +1544,71 @@ export const INITIAL_EMPLOYEE_ATTENDANCE: EmployeeAttendanceSummary[] = [
       { id: 'd-604', date: '25 Aug 2026', day: 'Tue', location: 'Janmashtami', status: 'Holiday', holidayName: 'Janmashtami', inTime: '—', outTime: '—', totalHours: '—', lateMins: '—' },
     ],
   },
+];
+
+/* ------------------------------------------------------------------ */
+/* Leave rules (Attendance & Cycles > Leave Rules)                      */
+/* ------------------------------------------------------------------ */
+
+export type LeaveAccrual = 'Credited upfront' | 'Monthly accrual' | 'Per cycle';
+export type LeaveApproval = 'Not required' | 'Supervisor' | 'Supervisor + HR' | 'Client SPOC';
+export type LeaveCategory = 'All employees' | 'Permanent' | 'Contract' | 'Apprentice (NAPS)';
+export const LEAVE_ACCRUALS: LeaveAccrual[] = ['Credited upfront', 'Monthly accrual', 'Per cycle'];
+export const LEAVE_APPROVALS: LeaveApproval[] = ['Not required', 'Supervisor', 'Supervisor + HR', 'Client SPOC'];
+export const LEAVE_CATEGORIES: LeaveCategory[] = ['All employees', 'Permanent', 'Contract', 'Apprentice (NAPS)'];
+
+export interface LeaveType {
+  id: string;
+  code: string;
+  name: string;
+  /** Days granted per year (0 for unlimited unpaid leave). */
+  entitlementDays: number;
+  accrual: LeaveAccrual;
+  paid: boolean;
+  /** Paid leave cost is billed on to the client. */
+  billable: boolean;
+  carryForward: boolean;
+  carryForwardMaxDays: number;
+  /** Carried-forward days lapse after this many months (0 = never). */
+  carryForwardExpiryMonths: number;
+  encashable: boolean;
+  approval: LeaveApproval;
+  minNoticeDays: number;
+  maxConsecutiveDays: number;
+  /** A supporting document (e.g. medical certificate) is needed beyond this many days (0 = never). */
+  proofAfterDays: number;
+  applicableTo: LeaveCategory;
+  applicability: Applicability;
+  status: 'Active' | 'Inactive';
+}
+
+const lt = (a: Partial<LeaveType> & Pick<LeaveType, 'id' | 'code' | 'name' | 'entitlementDays'>): LeaveType => ({
+  accrual: 'Credited upfront',
+  paid: true,
+  billable: true,
+  carryForward: false,
+  carryForwardMaxDays: 0,
+  carryForwardExpiryMonths: 0,
+  encashable: false,
+  approval: 'Supervisor',
+  minNoticeDays: 0,
+  maxConsecutiveDays: 0,
+  proofAfterDays: 0,
+  applicableTo: 'All employees',
+  applicability: ALL_CLIENTS,
+  status: 'Active',
+  ...a,
+});
+
+export const INITIAL_LEAVE_TYPES: LeaveType[] = [
+  lt({ id: 'lv-cl', code: 'CL', name: 'Casual Leave', entitlementDays: 12, accrual: 'Monthly accrual', minNoticeDays: 1, maxConsecutiveDays: 3 }),
+  lt({ id: 'lv-sl', code: 'SL', name: 'Sick Leave', entitlementDays: 8, accrual: 'Credited upfront', proofAfterDays: 2, maxConsecutiveDays: 7 }),
+  lt({ id: 'lv-el', code: 'EL', name: 'Earned / Privilege Leave', entitlementDays: 18, accrual: 'Monthly accrual', carryForward: true, carryForwardMaxDays: 30, carryForwardExpiryMonths: 0, encashable: true, approval: 'Supervisor + HR', minNoticeDays: 7, applicableTo: 'Permanent' }),
+  lt({ id: 'lv-ml', code: 'ML', name: 'Maternity Leave', entitlementDays: 182, accrual: 'Per cycle', billable: false, approval: 'Supervisor + HR', minNoticeDays: 30, proofAfterDays: 1, applicableTo: 'Permanent' }),
+  lt({ id: 'lv-pl', code: 'PL', name: 'Paternity Leave', entitlementDays: 5, accrual: 'Per cycle', billable: false, approval: 'Supervisor + HR', minNoticeDays: 7, applicableTo: 'Permanent' }),
+  lt({ id: 'lv-co', code: 'CO', name: 'Compensatory Off', entitlementDays: 0, accrual: 'Per cycle', billable: false, approval: 'Supervisor', carryForward: true, carryForwardMaxDays: 4, carryForwardExpiryMonths: 3 }),
+  lt({ id: 'lv-lwp', code: 'LWP', name: 'Leave Without Pay', entitlementDays: 0, paid: false, billable: false, accrual: 'Per cycle', approval: 'Supervisor + HR', minNoticeDays: 3 }),
+  lt({ id: 'lv-bl', code: 'BL', name: 'Bereavement Leave', entitlementDays: 3, accrual: 'Per cycle', approval: 'Not required', maxConsecutiveDays: 3 }),
+  lt({ id: 'lv-al', code: 'AL', name: 'Apprentice Leave', entitlementDays: 12, accrual: 'Monthly accrual', billable: false, approval: 'Client SPOC', applicableTo: 'Apprentice (NAPS)', minNoticeDays: 2, maxConsecutiveDays: 3 }),
+  lt({ id: 'lv-mr', code: 'MR', name: 'Marriage Leave', entitlementDays: 5, accrual: 'Per cycle', approval: 'Supervisor + HR', minNoticeDays: 15, applicableTo: 'Permanent', status: 'Inactive', applicability: { scope: 'Selected', clientIds: ['client-2coms'], locationIds: [] } }),
 ];

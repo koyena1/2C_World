@@ -12,9 +12,11 @@ import {
   Calendar, 
   Layers,
   ArrowRight,
-  Sliders
+  Sliders,
+  Moon
 } from 'lucide-react';
-import { ShiftDefinition, INITIAL_SHIFTS } from '../../data/mockAttendanceData';
+import { ShiftDefinition, INITIAL_SHIFTS, INITIAL_WEEKOFF_PATTERNS, ALL_CLIENTS, type Applicability } from '../../data/mockAttendanceData';
+import { ApplicabilityPicker, applicabilityText, validateApplicability } from './ApplicabilityPicker';
 
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { useKpiDetail } from '../../hooks/useKpiDetail';
@@ -41,7 +43,12 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
     graceTimeMins: 15,
     halfDayThreshold: '04h 30m',
     status: 'Active' as 'Active' | 'Inactive',
+    isNight: false,
+    weeklyOffPatternId: 'wo-1',
+    applicability: ALL_CLIENTS as Applicability,
   });
+  const [formError, setFormError] = useState<string | null>(null);
+  const patternName = (id?: string) => INITIAL_WEEKOFF_PATTERNS.find((w) => w.id === id)?.name ?? 'Not assigned';
 
   // Shift Muster mock employees
   const [musterDept, setMusterDept] = useState('All Departments');
@@ -65,7 +72,11 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
       graceTimeMins: 15,
       halfDayThreshold: '04h 30m',
       status: 'Active',
+      isNight: false,
+      weeklyOffPatternId: 'wo-1',
+      applicability: ALL_CLIENTS,
     });
+    setFormError(null);
     setIsModalOpen(true);
   };
 
@@ -80,7 +91,11 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
       graceTimeMins: shift.graceTimeMins,
       halfDayThreshold: shift.halfDayThreshold,
       status: shift.status,
+      isNight: !!shift.isNight,
+      weeklyOffPatternId: shift.weeklyOffPatternId ?? 'wo-1',
+      applicability: shift.applicability ?? ALL_CLIENTS,
     });
+    setFormError(null);
     setIsModalOpen(true);
   };
 
@@ -90,6 +105,18 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
       alert('Please fill Shift Code and Shift Name.');
       return;
     }
+
+    const dup = shifts.find(x => x.id !== editingShift?.id && x.code.toUpperCase() === formData.code.trim().toUpperCase());
+    if (dup) {
+      setFormError(`Shift code "${dup.code}" is already used by "${dup.name}".`);
+      return;
+    }
+    const appError = validateApplicability(formData.applicability);
+    if (appError) {
+      setFormError(appError);
+      return;
+    }
+    setFormError(null);
 
     if (editingShift) {
       setShifts(shifts.map(s => s.id === editingShift.id ? {
@@ -110,6 +137,9 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
         halfDayThreshold: formData.halfDayThreshold,
         status: formData.status,
         assignedEmployees: 0,
+        isNight: formData.isNight,
+        weeklyOffPatternId: formData.weeklyOffPatternId,
+        applicability: formData.applicability,
       };
       setShifts([...shifts, newShift]);
       onShowToast(`New shift "${formData.name}" created.`);
@@ -129,7 +159,7 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
     const cfg = {
       total: { title: 'Total Defined Shifts', f: (_x: ShiftDefinition) => true },
       general: { title: 'Primary General Shift', f: (x: ShiftDefinition) => x.code === 'GS' },
-      night: { title: 'Rotational Night Shift', f: (x: ShiftDefinition) => x.code === 'NS' },
+      night: { title: 'Rotational Night Shift', f: (x: ShiftDefinition) => x.code === 'NS' || !!x.isNight },
       grace: { title: 'Default Grace Time', f: (_x: ShiftDefinition) => true },
     }[activeId];
     return {
@@ -250,6 +280,7 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
                   <th className="px-3 py-3">Effective Work Hours</th>
                   <th className="px-3 py-3">Grace Time</th>
                   <th className="px-3 py-3">Half Day Mark</th>
+                  <th className="px-3 py-3">Weekly Off &amp; Applies To</th>
                   <th className="px-3 py-3 text-center">Assigned Staff</th>
                   <th className="px-3 py-3">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
@@ -266,6 +297,11 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
                     <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white">
                       <div className="flex items-center gap-1.5">
                         <span>{shift.name}</span>
+                        {shift.isNight && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-semibold px-1.5 py-0.5 rounded">
+                            <Moon className="w-2.5 h-2.5" /> Night
+                          </span>
+                        )}
                         {shift.isDefault && (
                           <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold px-1.5 py-0.2 rounded">
                             Default
@@ -280,6 +316,10 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
                     <td className="px-3 py-3.5 font-mono font-semibold text-emerald-700 dark:text-emerald-400">{shift.effectiveWorkHours}</td>
                     <td className="px-3 py-3.5 font-mono text-amber-700 dark:text-amber-400">{shift.graceTimeMins} mins</td>
                     <td className="px-3 py-3.5 font-mono text-slate-600 dark:text-slate-400">{shift.halfDayThreshold}</td>
+                    <td className="px-3 py-3.5 min-w-[190px]">
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{patternName(shift.weeklyOffPatternId)}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">{applicabilityText(shift.applicability)}</p>
+                    </td>
                     <td className="px-3 py-3.5 text-center font-mono font-bold text-slate-900 dark:text-white">
                       {shift.assignedEmployees}
                     </td>
@@ -414,7 +454,7 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
       {/* MODAL: ADD / EDIT SHIFT */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-slate-800 animate-in fade-in">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-sky-600 dark:text-sky-400" />
@@ -432,6 +472,11 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
             </div>
 
             <form onSubmit={handleSaveShift} className="p-5 space-y-4 text-xs">
+              {formError && (
+                <div role="alert" className="p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg text-rose-800 dark:text-rose-300 font-medium">
+                  {formError}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-900 dark:text-slate-200 mb-1">
@@ -521,6 +566,40 @@ export const ShiftsSubmodule: React.FC<ShiftsSubmoduleProps> = ({ onShowToast })
                     className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-2 font-mono"
                   />
                 </div>
+              </div>
+
+              <label className="flex items-start gap-3 p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.isNight}
+                  onChange={(e) => setFormData({ ...formData, isNight: e.target.checked })}
+                  className="rounded border-slate-300 dark:border-slate-600 text-sky-600 w-4 h-4 mt-0.5 bg-white dark:bg-slate-700"
+                />
+                <span>
+                  <span className="font-bold text-slate-800 dark:text-slate-100 block">Night shift</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Worked overnight. Marks the shift for night allowances and the night-shift muster.</span>
+                </span>
+              </label>
+
+              <div>
+                <label className="block font-semibold text-slate-900 dark:text-slate-200 mb-1">Weekly Off Pattern</label>
+                <SelectMenu
+                  value={formData.weeklyOffPatternId}
+                  onChange={(e) => setFormData({ ...formData, weeklyOffPatternId: e.target.value })}
+                  className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg px-3 py-2"
+                >
+                  {INITIAL_WEEKOFF_PATTERNS.filter(w => w.status === 'Active').map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </SelectMenu>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Patterns are managed in the Weekoff Patterns tab.</p>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-900 dark:text-slate-200 mb-1">Applicable To</label>
+                <ApplicabilityPicker value={formData.applicability} onChange={(applicability) => setFormData({ ...formData, applicability })} />
               </div>
 
               <div>

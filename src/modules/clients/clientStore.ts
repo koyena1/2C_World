@@ -5,6 +5,9 @@ import {
   DEFAULT_GEOFENCE,
   DEFAULT_HOLIDAYS,
   type Announcement,
+  type ApprovalStatus,
+  type ClientTier,
+  type StaffingTrack,
   type AttendanceSettings,
   type Client,
   type ClientLocation,
@@ -21,6 +24,8 @@ import {
 } from '../../data/mockClientData';
 import { safeGetItem, safeSetItem } from '../../utils/storage';
 import { todayIso } from '../../utils/today';
+import type { AppRole } from '../hr-ops/hrOps.config';
+import { CODE_RE, HEX_RE, WELCOME_MAX, completenessItems, missingForSubmit, overviewPermissions, resolveProfile } from './clientOverview';
 
 /**
  * Client Management data layer (frontend only, API-ready).
@@ -36,17 +41,29 @@ export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error:
 const ok = <T,>(data?: T): Result<T> => ({ ok: true, data });
 const fail = (error: string): Result<never> => ({ ok: false, error });
 
+/** Approval status is the single source of truth; the Client List's "Verification" column always mirrors it. */
+const VERIFICATION_FOR: Record<ApprovalStatus, Client['verification']> = { Draft: 'Unverified', 'Pending Approval': 'Pending', Approved: 'Verified', Rejected: 'Unverified' };
+const APPROVAL_FROM_VERIFICATION: Record<Client['verification'], ApprovalStatus> = { Verified: 'Approved', Pending: 'Pending Approval', Unverified: 'Draft' };
+
+const normalize = (s: ClientState): ClientState => ({
+  ...s,
+  clients: s.clients.map((c) => {
+    const approval = resolveProfile(c).approval;
+    return c.verification === VERIFICATION_FOR[approval] ? c : { ...c, verification: VERIFICATION_FOR[approval] };
+  }),
+});
+
 const load = (): ClientState => {
   const raw = safeGetItem(STORAGE_KEY);
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as ClientState;
-      if (parsed && Array.isArray(parsed.clients) && Array.isArray(parsed.locations) && Array.isArray(parsed.industries)) return parsed;
+      if (parsed && Array.isArray(parsed.clients) && Array.isArray(parsed.locations) && Array.isArray(parsed.industries)) return normalize(parsed);
     } catch {
       // fall through to the demo data
     }
   }
-  return buildSeedState();
+  return normalize(buildSeedState());
 };
 
 let state: ClientState = load();
@@ -157,11 +174,22 @@ const updateClient = (id: string, input: ClientInput): Result => {
   if (error) return fail(error);
   commit({
     ...state,
-    clients: state.clients.map((c) =>
-      c.id === id
-        ? { ...c, ...input, name: input.name.trim(), empCodePattern: input.empCodePattern.trim().toUpperCase(), parentId: input.entityType === 'Child' ? input.parentId : '' }
-        : c
-    ),
+    clients: state.clients.map((c) => {
+      if (c.id !== id) return c;
+      const currentApproval = resolveProfile(c).approval;
+      // Changing Verification in the edit dialog moves the approval status with it (a rejected profile stays rejected while unverified).
+      const approval: ApprovalStatus =
+        input.verification === c.verification ? currentApproval : input.verification === 'Unverified' && currentApproval === 'Rejected' ? 'Rejected' : APPROVAL_FROM_VERIFICATION[input.verification];
+      return {
+        ...c,
+        ...input,
+        name: input.name.trim(),
+        empCodePattern: input.empCodePattern.trim().toUpperCase(),
+        parentId: input.entityType === 'Child' ? input.parentId : '',
+        verification: VERIFICATION_FOR[approval],
+        profile: { ...c.profile, approval },
+      };
+    }),
   });
   return ok();
 };
@@ -170,6 +198,105 @@ const setClientStatus = (id: string, status: MasterStatus): Result => {
   commit({ ...state, clients: state.clients.map((c) => (c.id === id ? { ...c, status } : c)) });
   return ok();
 };
+
+/* ------------------------------------------------------------------ */
+/* Client Overview: profile, staffing tracks, branding and approval      */
+/* ------------------------------------------------------------------ */
+
+export type OverviewInput = {
+  name: string;
+  clientCode: string;
+  tier: ClientTier | '';
+  industryId: string;
+  owner: string;
+  tracks: Record<StaffingTrack, boolean>;
+  logo?: string;
+  brandColor: string;
+  welcomeNote: string;
+};
+
+const validateOverview = (input: OverviewInput, id: string): string | null => {
+  if (!input.name.trim()) return 'Client name is required.';
+  if (state.clients.some((c) => c.id !== id && same(c.name, input.name))) return 'A client with this name already exists.';
+  const code = input.clientCode.trim().toUpperCase();
+  if (!CODE_RE.test(code)) return 'Client code must be 3 to 12 letters, digits or hyphens (e.g. 2C-TCS).';
+  if (state.clients.some((c) => c.id !== id && resolveProfile(c).clientCode.toUpperCase() === code)) return `Client code "${code}" is already used by another client.`;
+  if (!input.industryId) return 'Select an industry.';
+  if (input.brandColor && !HEX_RE.test(input.brandColor)) return 'Brand colour must be a hex value like #2563EB.';
+  if (input.welcomeNote.length > WELCOME_MAX) return `Welcome note must be ${WELCOME_MAX} characters or fewer.`;
+  return null;
+};
+
+const patchClient = (id: string, patch: (c: Client) => Client) => commit({ ...state, clients: state.clients.map((c) => (c.id === id ? patch(c) : c)) });
+
+/**
+ * Saves the overview form. An Admin's edit keeps the approval status; an edit by anyone else on an approved or
+ * rejected profile sends it back to Draft so it has to be approved again.
+ */
+const saveOverview = (id: string, input: OverviewInput, role: AppRole): Result<{ revertedToDraft: boolean }> => {
+  const isAdmin = role === 'admin';
+  const current = state.clients.find((c) => c.id === id);
+  if (!current) return fail('Client not found.');
+  if (!overviewPermissions(role, resolveProfile(current).approval).canEdit) return fail('You do not have permission to edit this profile right now.');
+  const error = validateOverview(input, id);
+  if (error) return fail(error);
+  const profile = resolveProfile(current);
+  const revert = !isAdmin && (profile.approval === 'Approved' || profile.approval === 'Rejected');
+  const approval: ApprovalStatus = revert ? 'Draft' : profile.approval;
+  patchClient(id, (c) => ({
+    ...c,
+    name: input.name.trim(),
+    industryId: input.industryId,
+    logo: input.logo,
+    verification: VERIFICATION_FOR[approval],
+    profile: {
+      ...c.profile,
+      clientCode: input.clientCode.trim().toUpperCase(),
+      tier: input.tier,
+      owner: input.owner,
+      tracks: input.tracks,
+      brandColor: input.brandColor,
+      welcomeNote: input.welcomeNote.trim(),
+      approval,
+      ...(revert ? { approvalNote: '' } : {}),
+    },
+  }));
+  return ok({ revertedToDraft: revert });
+};
+
+const submitForApproval = (id: string, actorName: string, role: AppRole): Result => {
+  const c = state.clients.find((x) => x.id === id);
+  if (!c) return fail('Client not found.');
+  if (!overviewPermissions(role, resolveProfile(c).approval).canSubmit) return fail('You do not have permission to submit this profile.');
+  const approval = resolveProfile(c).approval;
+  if (approval !== 'Draft' && approval !== 'Rejected') return fail('Only a draft or rejected profile can be submitted.');
+  const missing = missingForSubmit(c);
+  if (missing.length) return fail(`Complete these before submitting: ${missing.join(', ')}.`);
+  patchClient(id, (x) => ({ ...x, verification: VERIFICATION_FOR['Pending Approval'], profile: { ...x.profile, approval: 'Pending Approval', approvalNote: '', submittedBy: actorName, submittedOn: todayIso(), reviewedBy: '', reviewedOn: '' } }));
+  return ok();
+};
+
+const approveClient = (id: string, actorName: string, role: AppRole): Result => {
+  const c = state.clients.find((x) => x.id === id);
+  if (!c) return fail('Client not found.');
+  if (role !== 'admin') return fail('Only an Admin can approve a client profile.');
+  if (resolveProfile(c).approval !== 'Pending Approval') return fail('Only a profile that is pending approval can be approved.');
+  patchClient(id, (x) => ({ ...x, verification: VERIFICATION_FOR.Approved, profile: { ...x.profile, approval: 'Approved', approvalNote: '', reviewedBy: actorName, reviewedOn: todayIso() } }));
+  return ok();
+};
+
+const rejectClient = (id: string, reason: string, actorName: string, role: AppRole): Result => {
+  const c = state.clients.find((x) => x.id === id);
+  if (!c) return fail('Client not found.');
+  if (role !== 'admin') return fail('Only an Admin can reject a client profile.');
+  if (resolveProfile(c).approval !== 'Pending Approval') return fail('Only a profile that is pending approval can be rejected.');
+  if (reason.trim().length < 5) return fail('Enter a reason for the rejection (at least 5 characters).');
+  patchClient(id, (x) => ({ ...x, verification: VERIFICATION_FOR.Rejected, profile: { ...x.profile, approval: 'Rejected', approvalNote: reason.trim(), reviewedBy: actorName, reviewedOn: todayIso() } }));
+  return ok();
+};
+
+/** Completeness checklist for one client (re-exported so pages need a single import). */
+export const clientCompleteness = completenessItems;
 
 /* ------------------------------------------------------------------ */
 /* Locations                                                            */
@@ -466,7 +593,7 @@ const setSpocStatus = (id: string, status: MasterStatus): Result => {
 
 /** Restores the demo data (used by the "Reset demo data" link). */
 const resetDemoData = (): Result => {
-  commit(buildSeedState());
+  commit(normalize(buildSeedState()));
   return ok();
 };
 
@@ -477,6 +604,10 @@ export const clientService = {
   addClient,
   updateClient,
   setClientStatus,
+  saveOverview,
+  submitForApproval,
+  approveClient,
+  rejectClient,
   addLocation,
   updateLocation,
   setLocationStatus,
@@ -513,3 +644,17 @@ export const useClientFocus = (): string => {
   }, []);
   return initial;
 };
+
+/* ------------------------------------------------------------------ */
+/* Client Overview target: which client the overview page opens on.     */
+/* ------------------------------------------------------------------ */
+
+let overviewClientId = '';
+let overviewMode: 'view' | 'edit' = 'view';
+/** Sets which client the overview page opens on, and whether it opens read-only or ready to edit. */
+export const setOverviewClient = (clientId: string, mode: 'view' | 'edit' = 'view') => {
+  overviewClientId = clientId;
+  overviewMode = mode;
+};
+export const getOverviewClient = () => overviewClientId;
+export const getOverviewMode = () => overviewMode;

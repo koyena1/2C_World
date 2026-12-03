@@ -47,6 +47,30 @@ export interface Client {
   logo?: string;
   status: MasterStatus;
   createdOn: string;
+  /** Client Overview profile (all optional so data saved before this module existed still loads; see clientOverview.ts for defaults). */
+  profile?: ClientProfile;
+}
+
+export type ClientTier = 'Tier 1' | 'Tier 2' | 'Tier 3';
+export type ApprovalStatus = 'Draft' | 'Pending Approval' | 'Approved' | 'Rejected';
+export type StaffingTrack = 'it' | 'nonIt' | 'general' | 'naps' | 'nats';
+
+export interface ClientProfile {
+  /** Short unique client code, e.g. "2C-TCS". */
+  clientCode?: string;
+  tier?: ClientTier | '';
+  /** Internal account owner (a 2COMS employee). */
+  owner?: string;
+  approval?: ApprovalStatus;
+  approvalNote?: string;
+  submittedBy?: string;
+  submittedOn?: string;
+  reviewedBy?: string;
+  reviewedOn?: string;
+  tracks?: Record<StaffingTrack, boolean>;
+  /** Brand colour as #RRGGBB. */
+  brandColor?: string;
+  welcomeNote?: string;
 }
 
 export interface GeoPoint {
@@ -166,6 +190,17 @@ export interface ClientState {
 
 export const COLLAR_TYPES: CollarType[] = ['White Collar', 'Blue Collar', 'Grey Collar'];
 export const VERIFICATION_STATUSES: VerificationStatus[] = ['Verified', 'Pending', 'Unverified'];
+export const CLIENT_TIERS: ClientTier[] = ['Tier 1', 'Tier 2', 'Tier 3'];
+export const APPROVAL_STATUSES: ApprovalStatus[] = ['Draft', 'Pending Approval', 'Approved', 'Rejected'];
+export const CLIENT_OWNERS = ['Ananya Mehta', 'Rohan Iyer', 'Neha Kapoor', 'Sandeep Rao', 'Pooja Nair'];
+export const STAFFING_TRACKS: { id: StaffingTrack; label: string; hint: string }[] = [
+  { id: 'it', label: 'IT', hint: 'Software, infrastructure and tech-services hiring' },
+  { id: 'nonIt', label: 'Non-IT', hint: 'Operations, sales, support and back-office hiring' },
+  { id: 'general', label: 'General', hint: 'General staffing and payroll-based hiring' },
+  { id: 'naps', label: 'NAPS', hint: 'National Apprenticeship Promotion Scheme' },
+  { id: 'nats', label: 'NATS', hint: 'National Apprenticeship Training Scheme' },
+];
+export const BRAND_SWATCHES = ['#2563EB', '#0EA5E9', '#14B8A6', '#16A34A', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#0F172A'];
 export const SPOC_TYPES: SpocType[] = ['HR', 'Operations', 'Finance', 'Escalation', 'Account Manager'];
 export const LOCATION_TYPES = ['Head Office', 'Branch Office', 'Plant', 'Warehouse', 'Retail Store', 'Delivery Hub', 'Campus', 'Call Centre'];
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -325,7 +360,19 @@ const cl = (
 });
 
 export const SEED_CLIENTS: Client[] = [
-  cl('cli-tcs', 'Tata Consultancy Services', 'ind-it', LEGAL_ENTITIES[0], 'TCS', 10001, 'White Collar', ['Staffing', 'Technology Services'], 'Verified', 'Active', '2026-03-12'),
+  cl('cli-tcs', 'Tata Consultancy Services', 'ind-it', LEGAL_ENTITIES[0], 'TCS', 10001, 'White Collar', ['Staffing', 'Technology Services'], 'Verified', 'Active', '2026-03-12', {
+    profile: {
+      clientCode: '2C-TCS',
+      tier: 'Tier 1',
+      owner: 'Ananya Mehta',
+      approval: 'Approved',
+      reviewedBy: 'Ananya (Ops Lead)',
+      reviewedOn: shiftIso('2026-03-15'),
+      tracks: { it: true, nonIt: true, general: false, naps: true, nats: true },
+      brandColor: '#2563EB',
+      welcomeNote: 'Welcome to the Tata Consultancy Services family! Your onboarding team is here to help every step of the way.',
+    },
+  }),
   cl('cli-infy', 'Infosys Technologies', 'ind-it', LEGAL_ENTITIES[0], 'INF', 20001, 'White Collar', ['Staffing', 'Recruitment (RPO)'], 'Verified', 'Active', '2026-03-14'),
   cl('cli-hdfc', 'HDFC Bank Ltd', 'ind-bfsi', LEGAL_ENTITIES[2], 'HDB', 30001, 'White Collar', ['Banking Operations', 'Payroll & Compliance'], 'Verified', 'Active', '2026-03-20'),
   cl('cli-flip', 'Flipkart Internet Pvt Ltd', 'ind-ecom', LEGAL_ENTITIES[1], 'FKT', 40001, 'Blue Collar', ['Logistics & Supply Chain', 'Staffing'], 'Verified', 'Active', '2026-04-02'),
@@ -336,7 +383,20 @@ export const SEED_CLIENTS: Client[] = [
   cl('cli-airtel', 'Bharti Airtel Ltd', 'ind-telecom', LEGAL_ENTITIES[2], 'AIR', 80001, 'Grey Collar', ['Staffing', 'Recruitment (RPO)'], 'Verified', 'Active', '2026-05-14'),
   cl('cli-asian', 'Asian Paints Ltd', 'ind-fmcg', LEGAL_ENTITIES[1], 'ASP', 90001, 'Blue Collar', ['Staffing', 'Payroll & Compliance'], 'Pending', 'Active', '2026-06-03'),
   cl('cli-mahi', 'Mahindra Logistics Ltd', 'ind-logi', LEGAL_ENTITIES[1], 'MLL', 95001, 'Blue Collar', ['Logistics & Supply Chain'], 'Unverified', 'Inactive', '2026-06-18'),
-  cl('cli-hul', 'Hindustan Unilever Ltd', 'ind-fmcg', LEGAL_ENTITIES[2], 'HUL', 96001, 'Grey Collar', ['Staffing'], 'Pending', 'Inactive', '2026-07-01'),
+  cl('cli-hul', 'Hindustan Unilever Ltd', 'ind-fmcg', LEGAL_ENTITIES[2], 'HUL', 96001, 'Grey Collar', ['Staffing'], 'Pending', 'Inactive', '2026-07-01', {
+    profile: {
+      clientCode: '2C-HUL',
+      tier: 'Tier 2',
+      owner: 'Neha Kapoor',
+      approval: 'Rejected',
+      approvalNote: 'Welcome note and brand colour are missing. Please complete the profile and resubmit.',
+      submittedBy: 'Vikram (Client HR)',
+      submittedOn: shiftIso('2026-07-03'),
+      reviewedBy: 'Ananya (Ops Lead)',
+      reviewedOn: shiftIso('2026-07-05'),
+      tracks: { it: false, nonIt: true, general: true, naps: false, nats: false },
+    },
+  }),
 ];
 
 const geo = (city: string, radius = 200, dLat = 0, dLong = 0): GeoFence => {

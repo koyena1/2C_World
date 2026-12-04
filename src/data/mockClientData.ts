@@ -13,12 +13,71 @@ import { shiftIso } from '../utils/today';
 
 export type MasterStatus = 'Active' | 'Inactive';
 export type LocationStatus = 'Active' | 'Inactive' | 'Dead';
-export type VacancyStatus = 'Active' | 'Inactive' | 'Closed';
+/** 'Active' and 'Inactive' are the old values (saved data is migrated to Open and On Hold when it loads). */
+export type VacancyStatus = 'Draft' | 'Pending Approval' | 'Open' | 'On Hold' | 'Filled' | 'Closed' | 'Active' | 'Inactive';
+export const VACANCY_STATUSES: VacancyStatus[] = ['Draft', 'Pending Approval', 'Open', 'On Hold', 'Filled', 'Closed'];
 export type VerificationStatus = 'Verified' | 'Pending' | 'Unverified';
 export type EntityType = 'Parent' | 'Child';
 export type CollarType = 'White Collar' | 'Blue Collar' | 'Grey Collar';
 export type BoundaryType = 'Circle' | 'Polygon';
 export type SpocType = 'HR' | 'Operations' | 'Finance' | 'Escalation' | 'Account Manager';
+
+export const INDUSTRY_CATEGORIES = ['Services & Technology', 'Financial Services', 'Trade & Distribution', 'Manufacturing & Engineering', 'Healthcare & Life Sciences', 'Infrastructure & Utilities', 'Agriculture & Allied', 'Other'] as const;
+export type IndustryCategory = (typeof INDUSTRY_CATEGORIES)[number];
+
+/* ---- Industry templates (Clients Industry -> Template). Every value is editable data, not a built-in statutory rule. ---- */
+export type TemplateStatus = 'Draft' | 'Active' | 'Inactive';
+export const TEMPLATE_STATUSES: TemplateStatus[] = ['Draft', 'Active', 'Inactive'];
+/** "Suggested" is a starting point someone configured. "Verified" needs an official reference (notification, circular or portal link). */
+export type DefaultBasis = 'Suggested' | 'Verified';
+export const RECOMMENDATIONS = ['Recommended', 'Optional', 'Not typical'] as const;
+export type Recommendation = (typeof RECOMMENDATIONS)[number];
+export type ComplianceKey = 'PF' | 'ESIC' | 'GMC';
+export const COMPLIANCE_KEYS: ComplianceKey[] = ['PF', 'ESIC', 'GMC'];
+
+export interface ComplianceDefault {
+  key: ComplianceKey;
+  recommendation: Recommendation;
+  note: string;
+  basis: DefaultBasis;
+  sourceRef: string;
+}
+export interface StatutoryDefault {
+  id: string;
+  /** A registration type from Legal & Tax Entities (CLRA, PF, ESIC, NAPS) or a free-text requirement. */
+  label: string;
+  basis: DefaultBasis;
+  sourceRef: string;
+}
+export interface SafetyDefaults {
+  documents: string[];
+  training: string[];
+  ppe: string[];
+}
+export interface OnboardingDefaults {
+  documents: string[];
+  requirements: string[];
+}
+export interface IndustryTemplate {
+  status: TemplateStatus;
+  compliance: ComplianceDefault[];
+  statutory: StatutoryDefault[];
+  /** Check names are the BGV check types used in Compliance. */
+  bgv: { checks: string[]; tatDays: number };
+  safety: SafetyDefaults;
+  onboarding: OnboardingDefaults;
+  updatedBy: string;
+  updatedOn: string;
+}
+
+/** Client-specific choices. A section that is present here wins over the industry template; absent sections follow it. */
+export interface ClientIndustryOverrides {
+  statutory?: StatutoryDefault[];
+  safety?: SafetyDefaults;
+  onboarding?: OnboardingDefaults;
+  updatedBy: string;
+  updatedOn: string;
+}
 
 export interface Industry {
   id: string;
@@ -26,6 +85,9 @@ export interface Industry {
   description: string;
   status: MasterStatus;
   createdOn: string;
+  category?: IndustryCategory;
+  /** undefined = not set up yet (saved data from before templates; seeded on load). null = removed on purpose. */
+  template?: IndustryTemplate | null;
 }
 
 export interface Client {
@@ -71,6 +133,8 @@ export interface ClientProfile {
   /** Brand colour as #RRGGBB. */
   brandColor?: string;
   welcomeNote?: string;
+  /** Client-specific safety / onboarding / statutory choices that override the industry template. */
+  industryOverrides?: ClientIndustryOverrides;
 }
 
 export interface GeoPoint {
@@ -119,12 +183,154 @@ export interface AttendanceSettings {
   regularizationWindowDays: number;
 }
 
+export type WorkMode = 'On-site' | 'Hybrid' | 'Remote';
+export const WORK_MODES: WorkMode[] = ['On-site', 'Hybrid', 'Remote'];
+
+export type EsicApplicability = 'Applicable' | 'Not Applicable' | 'Requires Verification';
+export const ESIC_APPLICABILITY: EsicApplicability[] = ['Applicable', 'Not Applicable', 'Requires Verification'];
+
+/**
+ * ESIC area check for one site. `source` stays "Demo mapping" until someone records an official reference and
+ * marks the check Verified; the UI always labels demo mappings as such.
+ */
+export interface EsicAreaCheck {
+  applicability: EsicApplicability;
+  verification: VerificationStatus;
+  source: 'Demo mapping' | 'Official source';
+  /** Notification / circular / portal reference. Required to mark a check Verified. */
+  sourceRef: string;
+  effectiveDate: string;
+  remarks: string;
+}
+
+/** DEMO DATA ONLY. City -> ESIC applicability used to pre-fill the check. Not verified against any official ESIC notification. */
+export const DEMO_ESIC_BY_CITY: Record<string, EsicApplicability> = {
+  Mumbai: 'Applicable',
+  Thane: 'Applicable',
+  Pune: 'Applicable',
+  Bengaluru: 'Applicable',
+  Chennai: 'Applicable',
+  Hyderabad: 'Applicable',
+  Kolkata: 'Applicable',
+  Delhi: 'Applicable',
+};
+export const demoEsicFor = (city: string): EsicApplicability => DEMO_ESIC_BY_CITY[city] ?? 'Requires Verification';
+export const DEFAULT_ESIC = (city: string): EsicAreaCheck => ({
+  applicability: demoEsicFor(city),
+  verification: 'Unverified',
+  source: 'Demo mapping',
+  sourceRef: '',
+  effectiveDate: '',
+  remarks: '',
+});
+
+/* ---------------- Site Rules (UI-11): all keyed to one ClientLocation, stored on it ---------------- */
+
+export type BiometricMode = 'Mandatory' | 'Optional' | 'Fallback only';
+export const BIOMETRIC_MODES: BiometricMode[] = ['Mandatory', 'Optional', 'Fallback only'];
+export type BiometricDeviceType = 'Fingerprint' | 'Face Recognition' | 'Iris Scan' | 'RFID / Smart Card';
+export const BIOMETRIC_DEVICE_TYPES: BiometricDeviceType[] = ['Fingerprint', 'Face Recognition', 'Iris Scan', 'RFID / Smart Card'];
+
+export interface BiometricRules {
+  enabled: boolean;
+  mode: BiometricMode;
+  deviceTypes: BiometricDeviceType[];
+  requireEnrolment: boolean;
+  livenessCheck: boolean;
+  /** Failed matches allowed before the punch is flagged for review. */
+  maxFailedAttempts: number;
+  /** Minimum gap between two punches from the same employee. */
+  duplicatePunchGapMins: number;
+  allowManualFallback: boolean;
+  effectiveFrom: string;
+}
+
+/** Shifts, week-off patterns and holiday calendars are referenced by id from the Attendance / Holiday masters. */
+export interface ShiftHolidayRules {
+  shiftIds: string[];
+  defaultShiftId: string;
+  weeklyOffPatternId: string;
+  holidayCalendarId: string;
+  effectiveFrom: string;
+}
+
+export type WageZone = 'Area A' | 'Area B' | 'Area C' | 'State notified';
+export const WAGE_ZONES: WageZone[] = ['Area A', 'Area B', 'Area C', 'State notified'];
+export type WageCategory = 'Unskilled' | 'Semi-skilled' | 'Skilled' | 'Highly skilled';
+export const WAGE_CATEGORIES: WageCategory[] = ['Unskilled', 'Semi-skilled', 'Skilled', 'Highly skilled'];
+
+export interface WageZoneEntry {
+  id: string;
+  zone: WageZone;
+  category: WageCategory;
+  effectiveFrom: string;
+  /** '' = open ended. */
+  effectiveTo: string;
+  /** Optional reference rate (INR per month) for compliance cross-checks. Demo value unless a notification reference is given. */
+  referenceRate: number | null;
+  /** Government notification / gazette reference. */
+  reference: string;
+  remarks: string;
+  status: MasterStatus;
+}
+
+export type PickupType = 'Pickup' | 'Drop' | 'Pickup & Drop';
+export const PICKUP_TYPES: PickupType[] = ['Pickup', 'Drop', 'Pickup & Drop'];
+
+export interface PickupPoint {
+  id: string;
+  name: string;
+  type: PickupType;
+  address: string;
+  landmark: string;
+  lat: string;
+  long: string;
+  status: MasterStatus;
+}
+
+export interface SiteRules {
+  biometric: BiometricRules;
+  shiftHoliday: ShiftHolidayRules;
+  wageZones: WageZoneEntry[];
+  pickupPoints: PickupPoint[];
+}
+
+export const DEFAULT_SITE_RULES = (): SiteRules => ({
+  biometric: {
+    enabled: false,
+    mode: 'Optional',
+    deviceTypes: [],
+    requireEnrolment: true,
+    livenessCheck: false,
+    maxFailedAttempts: 3,
+    duplicatePunchGapMins: 5,
+    allowManualFallback: true,
+    effectiveFrom: '',
+  },
+  shiftHoliday: { shiftIds: [], defaultShiftId: '', weeklyOffPatternId: '', holidayCalendarId: '', effectiveFrom: '' },
+  wageZones: [],
+  pickupPoints: [],
+});
+
 export interface ClientLocation {
   id: string;
   clientId: string;
   name: string;
   code: string;
+  /** Site Rules & Geofence configuration (geofence itself stays in `geo`). */
+  siteRules?: SiteRules;
+  /** Site / plant / branch type (one of LOCATION_TYPES). */
   type: string;
+  /** Optional alphanumeric site code, unique within the client (the numeric `code` is kept for existing flows). */
+  siteCode?: string;
+  /** Legal & Tax Entities id. '' / undefined = inherit the client's legal entity. */
+  legalEntityId?: string;
+  workMode?: WorkMode;
+  pincode?: string;
+  /** Date this site's details apply from. */
+  effectiveDate?: string;
+  remarks?: string;
+  esic?: EsicAreaCheck;
   address1: string;
   address2: string;
   state: string;
@@ -139,6 +345,37 @@ export interface ClientLocation {
   attendance: AttendanceSettings;
 }
 
+/** Employment terms, using the same labels as the ESIC applicability rules so the two always line up. */
+export const EMPLOYMENT_TYPES = ['Permanent', 'Fixed-term', 'Contract (third-party payroll)', 'Apprentice', 'Intern / Trainee'] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+export const WAGE_STRUCTURES = ['Basic + HRA + allowances', 'Consolidated monthly pay', 'Minimum wage + allowances', 'Stipend (apprentice / trainee)'] as const;
+export type WageStructure = (typeof WAGE_STRUCTURES)[number];
+export const JOB_DEPARTMENTS = ['Operations', 'Technology', 'Customer Service', 'Sales', 'Finance & Accounts', 'HR & Admin', 'Logistics & Warehouse', 'Manufacturing', 'Quality & Safety', 'Retail'] as const;
+export const SKILL_CATEGORIES = ['', 'Unskilled', 'Semi-skilled', 'Skilled', 'Highly skilled'] as const;
+export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
+
+export type VacancyApprovalStatus = 'Not submitted' | 'Pending' | 'Approved' | 'Auto-approved' | 'Rejected';
+export interface VacancyApproval {
+  status: VacancyApprovalStatus;
+  /** Why approval is needed (from the hiring rules and the live compliance checks). */
+  reasons: string[];
+  by: string;
+  at: string;
+  note: string;
+}
+
+export interface VacancyEvent {
+  id: string;
+  at: string;
+  by: string;
+  action: string;
+  note: string;
+}
+
+/**
+ * A vacancy is a job opening at one client location. `name` is the job title and `openings` is the approved headcount.
+ * Everything after `createdOn` is optional so vacancies saved before Role & Live PF/ESIC Check still load (see vacancyDefaults.ts).
+ */
 export interface Vacancy {
   id: string;
   clientId: string;
@@ -147,11 +384,86 @@ export interface Vacancy {
   openings: number;
   status: VacancyStatus;
   createdOn: string;
+  code?: string;
+  designation?: string;
+  department?: string;
+  description?: string;
+  skills?: string[];
+  employmentType?: EmploymentType;
+  /** Legal & Tax Entities id. '' = the entity the client and location already map to. */
+  legalEntityId?: string;
+  /** Positions already filled. */
+  filled?: number;
+  /** Annual CTC per employee, INR. */
+  ctcAnnual?: number;
+  /** Monthly gross salary range, INR (not used for apprentices and interns). */
+  salaryMin?: number;
+  salaryMax?: number;
+  /** Monthly stipend, INR (apprentices and interns). */
+  stipend?: number;
+  wageStructure?: WageStructure;
+  /** Skill category used to check the site's minimum wage zone. */
+  skillCategory?: SkillCategory;
+  approval?: VacancyApproval;
+  holdReason?: string;
+  closeReason?: string;
+  events?: VacancyEvent[];
+}
+
+/** Business department a client contact belongs to (UI-12). */
+export type ContactDepartment = 'Hiring' | 'Operations' | 'Finance' | 'Compliance' | 'NAPS';
+export const CONTACT_DEPARTMENTS: ContactDepartment[] = ['Hiring', 'Operations', 'Finance', 'Compliance', 'NAPS'];
+
+/** Department used for contacts saved before the field existed, derived from the SPOC type. */
+export const DEFAULT_DEPARTMENT: Record<SpocType, ContactDepartment> = {
+  HR: 'Hiring',
+  Operations: 'Operations',
+  Finance: 'Finance',
+  Escalation: 'Operations',
+  'Account Manager': 'Operations',
+};
+
+export type EscalationLevel = 'L1' | 'L2' | 'L3';
+export const ESCALATION_LEVELS: EscalationLevel[] = ['L1', 'L2', 'L3'];
+export type EscalationPriority = 'Critical' | 'High' | 'Medium' | 'Low';
+export const ESCALATION_PRIORITIES: EscalationPriority[] = ['Critical', 'High', 'Medium', 'Low'];
+export const ESCALATION_TRIGGERS = [
+  'Onboarding delay',
+  'Attendance dispute',
+  'Payroll / payment issue',
+  'Compliance breach',
+  'NAPS / apprenticeship issue',
+  'Contract / billing dispute',
+  'Other',
+] as const;
+export type EscalationTrigger = (typeof ESCALATION_TRIGGERS)[number];
+
+/**
+ * One step of a client's escalation chain. A chain is the set of rules that share (clientId, locationId, trigger);
+ * locationId '' means the chain applies to every location of the client unless a location-specific chain exists.
+ */
+export interface EscalationRule {
+  id: string;
+  clientId: string;
+  /** '' = all locations of the client. */
+  locationId: string;
+  trigger: EscalationTrigger;
+  level: EscalationLevel;
+  /** Responsible contact (Spoc.id). */
+  spocId: string;
+  priority: EscalationPriority;
+  /** Response SLA in minutes. */
+  responseSlaMins: number;
+  notes: string;
+  status: MasterStatus;
+  createdOn: string;
 }
 
 export interface Spoc {
   id: string;
   clientId: string;
+  /** Department (Hiring, Operations, Finance, Compliance, NAPS). Optional so older saved data still loads. */
+  department?: ContactDepartment;
   /** '' = applies to every location of the client. */
   locationId: string;
   name: string;
@@ -182,6 +494,7 @@ export interface ClientState {
   vacancies: Vacancy[];
   spocs: Spoc[];
   imports: LocationImportJob[];
+  escalations: EscalationRule[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -410,6 +723,18 @@ const geo = (city: string, radius = 200, dLat = 0, dLong = 0): GeoFence => {
   };
 };
 
+/** DEMO DATA ONLY: a representative PIN per city for seeded sites. */
+const DEMO_CITY_PIN: Record<string, string> = {
+  Mumbai: '400076',
+  Thane: '400601',
+  Pune: '411057',
+  Bengaluru: '560100',
+  Chennai: '600113',
+  Hyderabad: '500081',
+  Kolkata: '700091',
+  Delhi: '110001',
+};
+
 const loc = (
   id: string,
   clientId: string,
@@ -434,6 +759,10 @@ const loc = (
   district: city,
   info: '',
   status,
+  workMode: 'On-site',
+  pincode: DEMO_CITY_PIN[city] ?? '',
+  esic: DEFAULT_ESIC(city),
+  siteRules: DEFAULT_SITE_RULES(),
   createdOn: shiftIso('2026-05-01'),
   geo: geo(city, 200, (Number(code) % 7) * 0.001, (Number(code) % 5) * 0.001),
   announcements: [],
@@ -586,6 +915,37 @@ export const SEED_SPOCS: Spoc[] = [
   sp('spoc-20', 'cli-asian', '', 'Prakash Mehta', 'prakash.mehta@asianpaints.example.com', '9820010001', 'Plant HR Lead', 'HR', 'Inactive'),
 ];
 
+const SPOC_DEPT_OVERRIDE: Record<string, ContactDepartment> = { 'spoc-12': 'Compliance', 'spoc-13': 'Compliance', 'spoc-19': 'NAPS', 'spoc-18': 'Finance', 'spoc-16': 'Hiring' };
+SEED_SPOCS.forEach((x, i) => {
+  SEED_SPOCS[i] = { ...x, department: SPOC_DEPT_OVERRIDE[x.id] ?? DEFAULT_DEPARTMENT[x.type] };
+});
+
+const esc = (
+  id: string,
+  clientId: string,
+  locationId: string,
+  trigger: EscalationTrigger,
+  level: EscalationLevel,
+  spocId: string,
+  priority: EscalationPriority,
+  responseSlaMins: number,
+  status: MasterStatus = 'Active',
+  notes = ''
+): EscalationRule => ({ id, clientId, locationId, trigger, level, spocId, priority, responseSlaMins, notes, status, createdOn: shiftIso('2026-08-02') });
+
+/** Demo escalation chains; clients not listed here show up as gaps in the overview. */
+export const SEED_ESCALATIONS: EscalationRule[] = [
+  esc('esc-1', 'cli-hdfc', '', 'Onboarding delay', 'L1', 'spoc-7', 'Medium', 240),
+  esc('esc-2', 'cli-hdfc', '', 'Onboarding delay', 'L2', 'spoc-6', 'High', 480),
+  esc('esc-3', 'cli-hdfc', '', 'Onboarding delay', 'L3', 'spoc-8', 'Critical', 1440, 'Active', 'Escalate to the regional head if onboarding is blocked for more than 3 days.'),
+  esc('esc-4', 'cli-tcs', '', 'Payroll / payment issue', 'L1', 'spoc-1', 'High', 120),
+  esc('esc-5', 'cli-tcs', '', 'Payroll / payment issue', 'L2', 'spoc-2', 'Critical', 360),
+  esc('esc-6', 'cli-tcs', 'loc-tcs-pune', 'Attendance dispute', 'L1', 'spoc-3', 'Medium', 240),
+  esc('esc-7', 'cli-infy', '', 'Onboarding delay', 'L1', 'spoc-4', 'Medium', 480),
+  esc('esc-8', 'cli-flip', '', 'Attendance dispute', 'L1', 'spoc-9', 'High', 120),
+  esc('esc-9', 'cli-flip', '', 'Attendance dispute', 'L2', 'spoc-10', 'High', 480),
+];
+
 export const SEED_IMPORTS: LocationImportJob[] = [
   {
     id: 'imp-1',
@@ -616,4 +976,5 @@ export const buildSeedState = (): ClientState => ({
   vacancies: SEED_VACANCIES,
   spocs: SEED_SPOCS,
   imports: SEED_IMPORTS,
+  escalations: SEED_ESCALATIONS,
 });

@@ -22,6 +22,7 @@ import {
   type PfOverride,
   type PfRules,
 } from '../../data/mockUanData';
+import { usePfClientConfigState, usePfRulesState } from './complianceRuleStore';
 import { UanDialog, ViewOnlyNote } from './uan/UanDialog';
 
 const AREA = 'pf-config';
@@ -58,8 +59,9 @@ export const PfConfigTab: React.FC<{ candidates: Candidate[] }> = ({ candidates 
   const { actor } = useRole();
   const { message, showToast } = useToast();
 
-  const [rules, setRules] = useState<PfRules>(DEFAULT_PF_RULES);
-  const [clientCfg, setClientCfg] = useState<PfClientConfig[]>(MOCK_PF_CLIENT_CONFIG);
+  // PF rules and client defaults are shared with job openings (Vacancy Manage), which use them for the live PF check.
+  const [rules, setRules] = usePfRulesState();
+  const [clientCfg, setClientCfg] = usePfClientConfigState();
   const [records, setRecords] = useState<Record<string, PfCandidateRecord>>(() =>
     Object.fromEntries(MOCK_PF_CANDIDATE_RECORDS.map((r) => [r.candidateId, r])),
   );

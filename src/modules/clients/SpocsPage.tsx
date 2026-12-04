@@ -1,17 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Building2, CheckCircle2, Download, Mail, Pencil, Phone, Plus, Power, PowerOff, UserRound, Users } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, Download, Eye, Mail, Pencil, Phone, Plus, Power, PowerOff, UserRound, Users } from 'lucide-react';
 import { PageHeader } from '../../components/page/PageHeader';
 import { PageBody } from '../../components/page/PageBody';
 import { KpiCard } from '../../components/page/KpiCard';
 import { SectionCard } from '../../components/page/SectionCard';
+import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useRole } from '../../context/RoleContext';
 import { Chip } from '../dashboard/command-center/shared';
-import { SPOC_TYPES, type MasterStatus, type Spoc, type SpocType } from '../../data/mockClientData';
+import { CONTACT_DEPARTMENTS, SPOC_TYPES, type ContactDepartment, type MasterStatus, type Spoc, type SpocType } from '../../data/mockClientData';
 import { clientName, clientService, locationName, useClientData, useClientFocus } from './clientStore';
 import {
   ActionBtn,
+  ConfirmDialog,
   EmptyRow,
   exportRowsCsv,
   Field,
@@ -22,11 +25,17 @@ import {
   PagerBar,
   RowActions,
   SearchBox,
+  SidePanel,
   StatusChip,
   usePaging,
 } from './ClientUi';
+import { siteRulesAccess } from './locationSite';
+import { Detail, ViewOnlyNote } from './locationUi';
+import { EscalationMatrixTab } from './EscalationMatrixTab';
+import { SpocOverviewTab } from './SpocOverviewTab';
+import { formatSla, spocDepartment } from './spocMatrix';
 
-const TYPE_TONE: Record<SpocType, 'info' | 'teal' | 'warn' | 'bad' | 'violet'> = {
+export const TYPE_TONE: Record<SpocType, 'info' | 'teal' | 'warn' | 'bad' | 'violet'> = {
   HR: 'info',
   Operations: 'teal',
   Finance: 'warn',
@@ -34,11 +43,25 @@ const TYPE_TONE: Record<SpocType, 'info' | 'teal' | 'warn' | 'bad' | 'violet'> =
   'Account Manager': 'violet',
 };
 
+export const DEPT_TONE: Record<ContactDepartment, 'info' | 'teal' | 'warn' | 'bad' | 'violet'> = {
+  Hiring: 'info',
+  Operations: 'teal',
+  Finance: 'warn',
+  Compliance: 'bad',
+  NAPS: 'violet',
+};
+
+/* ------------------------------------------------------------------ */
+/* Add / edit                                                           */
+/* ------------------------------------------------------------------ */
+
 const SpocDialog: React.FC<{ spoc: Spoc | null; presetClient?: string; onClose: () => void; onSaved: (msg: string) => void }> = ({ spoc, presetClient, onClose, onSaved }) => {
   const data = useClientData();
+  const { role } = useRole();
   const [clientId, setClientId] = useState(spoc?.clientId ?? presetClient ?? '');
   const [locationId, setLocationId] = useState(spoc?.locationId ?? '');
   const [type, setType] = useState<SpocType>(spoc?.type ?? 'HR');
+  const [department, setDepartment] = useState<ContactDepartment>(spoc ? spocDepartment(spoc) : 'Hiring');
   const [name, setName] = useState(spoc?.name ?? '');
   const [email, setEmail] = useState(spoc?.email ?? '');
   const [phone, setPhone] = useState(spoc?.phone ?? '');
@@ -52,17 +75,17 @@ const SpocDialog: React.FC<{ spoc: Spoc | null; presetClient?: string; onClose: 
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const input = { clientId, locationId, name, email, phone, altPhone, designation, type, status };
-    const res = spoc ? clientService.updateSpoc(spoc.id, input) : clientService.addSpoc(input);
+    const input = { clientId, locationId, name, email, phone, altPhone, designation, type, department, status };
+    const res = spoc ? clientService.updateSpoc(spoc.id, input, role) : clientService.addSpoc(input, role);
     if (!res.ok) return setError(res.error);
-    onSaved(spoc ? `SPOC "${name.trim()}" updated.` : `SPOC "${name.trim()}" added.`);
+    onSaved(spoc ? `Contact "${name.trim()}" updated.` : `Contact "${name.trim()}" added.`);
     onClose();
   };
 
   return (
     <Modal
-      title={spoc ? 'Edit Client SPOC' : 'Add Client SPOC'}
-      subtitle="Single point of contact for a client or one of its locations"
+      title={spoc ? 'Edit Client Contact' : 'Add Client Contact'}
+      subtitle="Contact person for a client or one of its locations"
       icon={<UserRound className="w-4 h-4" />}
       size="lg"
       onClose={onClose}
@@ -72,7 +95,7 @@ const SpocDialog: React.FC<{ spoc: Spoc | null; presetClient?: string; onClose: 
             Cancel
           </button>
           <button type="submit" form="spoc-form" className="cc-btn cc-btn-primary">
-            {spoc ? 'Save changes' : 'Add SPOC'}
+            {spoc ? 'Save changes' : 'Add contact'}
           </button>
         </>
       }
@@ -107,6 +130,15 @@ const SpocDialog: React.FC<{ spoc: Spoc | null; presetClient?: string; onClose: 
               ))}
             </SelectMenu>
           </Field>
+          <Field label="Department" required>
+            <SelectMenu className="cc-input" value={department} onChange={(e) => setDepartment(e.target.value as ContactDepartment)}>
+              {CONTACT_DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </SelectMenu>
+          </Field>
           <Field label="SPOC type" required>
             <SelectMenu className="cc-input" value={type} onChange={(e) => setType(e.target.value as SpocType)}>
               {SPOC_TYPES.map((t) => (
@@ -116,20 +148,14 @@ const SpocDialog: React.FC<{ spoc: Spoc | null; presetClient?: string; onClose: 
               ))}
             </SelectMenu>
           </Field>
+          <Field label="Contact name" required>
+            <input className="cc-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Full name" />
+          </Field>
           <Field label="Designation" required>
             <input className="cc-input" value={designation} onChange={(e) => setDesignation(e.target.value)} maxLength={60} placeholder="e.g. Regional HR Head" />
           </Field>
-          <Field label="SPOC name" required>
-            <input className="cc-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Full name" />
-          </Field>
           <Field label="Email" required>
             <input className="cc-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
-          </Field>
-          <Field label="Contact number" required hint="10-digit mobile number">
-            <input className="cc-input" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9XXXXXXXXX" />
-          </Field>
-          <Field label="Alternate contact number" hint="Optional">
-            <input className="cc-input" inputMode="numeric" value={altPhone} onChange={(e) => setAltPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9XXXXXXXXX" />
           </Field>
           <Field label="Status">
             <SelectMenu className="cc-input" value={status} onChange={(e) => setStatus(e.target.value as MasterStatus)}>
@@ -137,22 +163,106 @@ const SpocDialog: React.FC<{ spoc: Spoc | null; presetClient?: string; onClose: 
               <option value="Inactive">Inactive</option>
             </SelectMenu>
           </Field>
+          <Field label="Contact number" required hint="10-digit mobile number">
+            <input className="cc-input" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9XXXXXXXXX" />
+          </Field>
+          <Field label="Alternate contact number" hint="Optional">
+            <input className="cc-input" inputMode="numeric" value={altPhone} onChange={(e) => setAltPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9XXXXXXXXX" />
+          </Field>
         </div>
       </form>
     </Modal>
   );
 };
 
-export const SpocsPage: React.FC = () => {
+/* ------------------------------------------------------------------ */
+/* View                                                                 */
+/* ------------------------------------------------------------------ */
+
+const SpocView: React.FC<{ spocId: string; canManage: boolean; onClose: () => void; onEdit: (s: Spoc) => void }> = ({ spocId, canManage, onClose, onEdit }) => {
   const data = useClientData();
+  const s = data.spocs.find((x) => x.id === spocId);
+  if (!s) return null;
+  const rules = data.escalations.filter((r) => r.spocId === s.id);
+  const colleagues = data.spocs.filter((x) => x.clientId === s.clientId && x.id !== s.id);
+  return (
+    <SidePanel title={s.name} subtitle={`${s.designation} · ${clientName(data, s.clientId)}`} onClose={onClose}>
+      <div className="flex items-center justify-between gap-2">
+        <StatusChip status={s.status} />
+        {canManage && (
+          <button type="button" className="cc-btn cc-btn-secondary" onClick={() => onEdit(s)}>
+            <Pencil className="w-3.5 h-3.5" /> Edit contact
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Detail label="Client">{clientName(data, s.clientId)}</Detail>
+        <Detail label="Location">{locationName(data, s.locationId)}</Detail>
+        <Detail label="Department">{spocDepartment(s)}</Detail>
+        <Detail label="SPOC type">{s.type}</Detail>
+        <Detail label="Email">
+          <a href={`mailto:${s.email}`} className="hover:underline">
+            {s.email}
+          </a>
+        </Detail>
+        <Detail label="Contact number">{s.phone}</Detail>
+        <Detail label="Alternate number">{s.altPhone}</Detail>
+      </div>
+      <section className="cc-card p-3">
+        <h4 className="cc-title text-xs font-bold mb-2">Escalation responsibilities ({rules.length})</h4>
+        {rules.length === 0 ? (
+          <p className="cc-muted text-[11px]">Not part of any escalation chain.</p>
+        ) : (
+          <ul className="cc-divide">
+            {rules.map((r) => (
+              <li key={r.id} className="py-1.5 flex items-center justify-between gap-2 text-[11px] cc-text">
+                <span>
+                  <strong>{r.level}</strong> · {r.trigger} · {locationName(data, r.locationId)} · respond in {formatSla(r.responseSlaMins)}
+                </span>
+                <StatusChip status={r.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="cc-card p-3">
+        <h4 className="cc-title text-xs font-bold mb-2">Other contacts at this client ({colleagues.length})</h4>
+        {colleagues.length === 0 ? (
+          <p className="cc-muted text-[11px]">No other contacts.</p>
+        ) : (
+          <ul className="cc-divide">
+            {colleagues.map((c) => (
+              <li key={c.id} className="py-1.5 text-[11px] cc-text">
+                {c.name} · {spocDepartment(c)} · {locationName(data, c.locationId)}
+                {c.status === 'Inactive' && <span className="cc-muted"> (inactive)</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </SidePanel>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Contacts tab                                                         */
+/* ------------------------------------------------------------------ */
+
+const ContactsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
+  const data = useClientData();
+  const { role } = useRole();
+  const canManage = siteRulesAccess(role) === 'manage';
   const focusClient = useClientFocus();
   const { message, showToast, hideToast } = useToast(3500);
   const [search, setSearch] = useState('');
   const [client, setClient] = useState(focusClient || 'all');
   const [location, setLocation] = useState('all');
+  const [department, setDepartment] = useState('all');
   const [type, setType] = useState('all');
   const [status, setStatus] = useState('all');
   const [editing, setEditing] = useState<Spoc | 'new' | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [toggling, setToggling] = useState<Spoc | null>(null);
 
   const locationOptions = data.locations.filter((l) => client === 'all' || l.clientId === client);
 
@@ -162,19 +272,21 @@ export const SpocsPage: React.FC = () => {
       (s) =>
         (client === 'all' || s.clientId === client) &&
         (location === 'all' || s.locationId === location) &&
+        (department === 'all' || spocDepartment(s) === department) &&
         (type === 'all' || s.type === type) &&
         (status === 'all' || s.status === status) &&
-        (!q || [s.name, s.email, s.phone, s.designation, clientName(data, s.clientId)].some((x) => x.toLowerCase().includes(q)))
+        (!q || [s.name, s.email, s.phone, s.altPhone, s.designation, spocDepartment(s), clientName(data, s.clientId)].some((x) => x.toLowerCase().includes(q)))
     );
-  }, [data, search, client, location, type, status]);
+  }, [data, search, client, location, department, type, status]);
 
-  const { page, setPage, totalPages, pageItems } = usePaging(rows, `${search}|${client}|${location}|${type}|${status}`);
+  const { page, setPage, totalPages, pageItems } = usePaging(rows, `${search}|${client}|${location}|${department}|${type}|${status}`);
 
-  const toggle = (s: Spoc) => {
+  const apply = (s: Spoc) => {
     const next: MasterStatus = s.status === 'Active' ? 'Inactive' : 'Active';
-    clientService.setSpocStatus(s.id, next);
-    showToast(`${s.name} ${next === 'Active' ? 'activated' : 'deactivated'}.`);
+    const res = clientService.setSpocStatus(s.id, next, role);
+    showToast(res.ok ? `${s.name} ${next === 'Active' ? 'activated' : 'deactivated'}.` : res.error);
   };
+  const liveRulesOf = (s: Spoc) => data.escalations.filter((r) => r.spocId === s.id && r.status === 'Active').length;
 
   const active = data.spocs.filter((s) => s.status === 'Active');
   const covered = new Set(active.map((s) => s.clientId));
@@ -186,7 +298,7 @@ export const SpocsPage: React.FC = () => {
       <PageHeader
         icon={Users}
         title="Client SPOC Manage"
-        subtitle="Contact persons for each client and location"
+        subtitle="Contacts, departments and escalation matrix for each client and location"
         actions={
           <>
             <button
@@ -194,30 +306,49 @@ export const SpocsPage: React.FC = () => {
               className="cc-btn cc-btn-secondary"
               onClick={() =>
                 exportRowsCsv(
-                  'client-spocs.csv',
-                  ['Client', 'Location', 'SPOC', 'Designation', 'Type', 'Email', 'Contact', 'Alternate', 'Status'],
-                  rows.map((s) => [clientName(data, s.clientId), locationName(data, s.locationId), s.name, s.designation, s.type, s.email, s.phone, s.altPhone, s.status])
+                  'client-contacts.csv',
+                  ['Client', 'Location', 'Contact', 'Designation', 'Department', 'SPOC Type', 'Email', 'Contact Number', 'Alternate Number', 'Status', 'Escalation Roles'],
+                  rows.map((s) => [
+                    clientName(data, s.clientId),
+                    locationName(data, s.locationId),
+                    s.name,
+                    s.designation,
+                    spocDepartment(s),
+                    s.type,
+                    s.email,
+                    s.phone,
+                    s.altPhone,
+                    s.status,
+                    data.escalations
+                      .filter((r) => r.spocId === s.id)
+                      .map((r) => `${r.level}: ${r.trigger}`)
+                      .join('; '),
+                  ])
                 )
               }
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
-            <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
-              <Plus className="w-3.5 h-3.5" /> Add New Spoc
-            </button>
+            {canManage && (
+              <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
+                <Plus className="w-3.5 h-3.5" /> Add Contact
+              </button>
+            )}
           </>
         }
       />
       <PageBody>
+        {tabs}
+        {!canManage && <ViewOnlyNote />}
         <KpiGrid>
-          <KpiCard label="Total SPOCs" value={String(data.spocs.length)} detail={`${new Set(data.spocs.map((s) => s.clientId)).size} clients covered`} icon={Users} tone="info" />
-          <KpiCard label="Active SPOCs" value={String(active.length)} detail="Reachable contacts" icon={CheckCircle2} tone="good" />
-          <KpiCard label="Clients with a SPOC" value={`${activeClients.length - uncovered}/${activeClients.length}`} detail="Active clients" icon={Building2} tone="violet" />
-          <KpiCard label="Clients without SPOC" value={String(uncovered)} detail={uncovered ? 'Add an active contact' : 'All covered'} icon={AlertTriangle} tone={uncovered ? 'warn' : 'good'} />
+          <KpiCard label="Total contacts" value={String(data.spocs.length)} detail={`${new Set(data.spocs.map((s) => s.clientId)).size} clients covered`} icon={Users} tone="info" />
+          <KpiCard label="Active contacts" value={String(active.length)} detail="Reachable contacts" icon={CheckCircle2} tone="good" />
+          <KpiCard label="Clients with a contact" value={`${activeClients.length - uncovered}/${activeClients.length}`} detail="Active clients" icon={Building2} tone="violet" />
+          <KpiCard label="Clients without contact" value={String(uncovered)} detail={uncovered ? 'Add an active contact' : 'All covered'} icon={AlertTriangle} tone={uncovered ? 'warn' : 'good'} />
         </KpiGrid>
 
-        <SectionCard title="Client SPOCs" subtitle="Name, email, phone, designation and SPOC type per client">
-          <FilterBar className="lg:grid-cols-5">
+        <SectionCard title="Client contacts" subtitle="Name, designation, department, email and phones per client and location">
+          <FilterBar className="lg:grid-cols-3 xl:grid-cols-6">
             <SearchBox value={search} onChange={setSearch} placeholder="Search name, email or phone" />
             <SelectMenu
               aria-label="Filter by client"
@@ -243,6 +374,14 @@ export const SpocsPage: React.FC = () => {
                 </option>
               ))}
             </SelectMenu>
+            <SelectMenu aria-label="Filter by department" className="cc-input" value={department} onChange={(e) => setDepartment(e.target.value)}>
+              <option value="all">All departments</option>
+              {CONTACT_DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </SelectMenu>
             <SelectMenu aria-label="Filter by SPOC type" className="cc-input" value={type} onChange={(e) => setType(e.target.value)}>
               <option value="all">All SPOC types</option>
               {SPOC_TYPES.map((t) => (
@@ -259,20 +398,20 @@ export const SpocsPage: React.FC = () => {
           </FilterBar>
 
           <div className="cc-table-wrap">
-            <table className="cc-table min-w-[900px]">
+            <table className="cc-table min-w-[960px]">
               <thead>
                 <tr>
-                  <th>SPOC</th>
+                  <th>Contact</th>
                   <th>Client / Location</th>
                   <th>Email</th>
-                  <th>Contact</th>
-                  <th>SPOC type</th>
+                  <th>Phone</th>
+                  <th>Department</th>
                   <th>Status</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {pageItems.length === 0 && <EmptyRow cols={7}>No SPOCs match these filters.</EmptyRow>}
+                {pageItems.length === 0 && <EmptyRow cols={7}>No contacts match these filters.</EmptyRow>}
                 {pageItems.map((s) => (
                   <tr key={s.id}>
                     <td>
@@ -295,19 +434,24 @@ export const SpocsPage: React.FC = () => {
                       {s.altPhone && <p className="cc-muted text-[11px]">Alt: {s.altPhone}</p>}
                     </td>
                     <td>
-                      <Chip tone={TYPE_TONE[s.type]}>{s.type}</Chip>
+                      <div className="flex flex-wrap gap-1">
+                        <Chip tone={DEPT_TONE[spocDepartment(s)]}>{spocDepartment(s)}</Chip>
+                        <Chip tone={TYPE_TONE[s.type]}>{s.type}</Chip>
+                      </div>
                     </td>
                     <td>
                       <StatusChip status={s.status} />
                     </td>
                     <td>
                       <RowActions>
-                        <ActionBtn icon={<Pencil className="w-3.5 h-3.5" />} label="Edit" onClick={() => setEditing(s)} />
-                        {s.status === 'Active' ? (
-                          <ActionBtn icon={<PowerOff className="w-3.5 h-3.5" />} label="Deactivate" tone="bad" onClick={() => toggle(s)} />
-                        ) : (
-                          <ActionBtn icon={<Power className="w-3.5 h-3.5" />} label="Activate" tone="good" onClick={() => toggle(s)} />
-                        )}
+                        <ActionBtn icon={<Eye className="w-3.5 h-3.5" />} label="View" onClick={() => setViewing(s.id)} />
+                        {canManage && <ActionBtn icon={<Pencil className="w-3.5 h-3.5" />} label="Edit" onClick={() => setEditing(s)} />}
+                        {canManage &&
+                          (s.status === 'Active' ? (
+                            <ActionBtn icon={<PowerOff className="w-3.5 h-3.5" />} label="Deactivate" tone="bad" onClick={() => setToggling(s)} />
+                          ) : (
+                            <ActionBtn icon={<Power className="w-3.5 h-3.5" />} label="Activate" tone="good" onClick={() => apply(s)} />
+                          ))}
                       </RowActions>
                     </td>
                   </tr>
@@ -315,12 +459,64 @@ export const SpocsPage: React.FC = () => {
               </tbody>
             </table>
           </div>
-          <PagerBar page={page} totalPages={totalPages} total={rows.length} label="SPOCs" onPage={setPage} />
+          <PagerBar page={page} totalPages={totalPages} total={rows.length} label="contacts" onPage={setPage} />
         </SectionCard>
       </PageBody>
 
+      {viewing && <SpocView spocId={viewing} canManage={canManage} onClose={() => setViewing(null)} onEdit={(s) => setEditing(s)} />}
       {editing && <SpocDialog spoc={editing === 'new' ? null : editing} presetClient={client !== 'all' ? client : undefined} onClose={() => setEditing(null)} onSaved={showToast} />}
+      {toggling && (
+        <ConfirmDialog
+          title="Deactivate contact?"
+          danger
+          confirmLabel="Deactivate"
+          message={
+            liveRulesOf(toggling) > 0 ? (
+              <>
+                <strong>{toggling.name}</strong> is the responsible person in {liveRulesOf(toggling)} active escalation rule{liveRulesOf(toggling) === 1 ? '' : 's'}. Those levels will show as uncovered until you assign someone else.
+              </>
+            ) : (
+              <>
+                <strong>{toggling.name}</strong> will be marked inactive and can no longer be assigned to escalation levels.
+              </>
+            )
+          }
+          onConfirm={() => apply(toggling)}
+          onClose={() => setToggling(null)}
+        />
+      )}
       <Toast message={message} onClose={hideToast} />
     </div>
   );
+};
+
+/* ------------------------------------------------------------------ */
+/* Page: contacts, escalation matrix, overview                          */
+/* ------------------------------------------------------------------ */
+
+type SpocTab = 'contacts' | 'matrix' | 'overview';
+const TABS: { value: SpocTab; label: string }[] = [
+  { value: 'contacts', label: 'Contacts' },
+  { value: 'matrix', label: 'Escalation Matrix' },
+  { value: 'overview', label: 'Coverage Overview' },
+];
+
+export const SpocsPage: React.FC = () => {
+  const [tab, setTab] = useState<SpocTab>('contacts');
+  const [matrixClient, setMatrixClient] = useState('all');
+  const tabs = <CategoryTabs tabs={TABS} value={tab} onChange={(v) => { setMatrixClient('all'); setTab(v as SpocTab); }} />;
+
+  if (tab === 'matrix') return <EscalationMatrixTab tabs={tabs} initialClient={matrixClient} />;
+  if (tab === 'overview')
+    return (
+      <SpocOverviewTab
+        tabs={tabs}
+        onOpenMatrix={(clientId) => {
+          setMatrixClient(clientId);
+          setTab('matrix');
+        }}
+        onOpenContacts={() => setTab('contacts')}
+      />
+    );
+  return <ContactsTab tabs={tabs} />;
 };

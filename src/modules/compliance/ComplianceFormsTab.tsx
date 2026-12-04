@@ -17,12 +17,12 @@ import { cn } from '../../utils/cn';
 import {
   FORM_DEFS,
   FORM_STATUSES,
-  buildInitialSubmissions,
   formById,
   submissionKey,
   type FormStatus,
   type FormSubmission,
 } from '../../data/mockComplianceFormsData';
+import { useFormSubmissionsCompat } from './complianceStore';
 import { FormFillerDialog, candidateName } from './forms/FormFillerDialog';
 import { FormPreviewDialog } from './forms/FormPreviewDialog';
 import { STATUS_TONE } from './forms/statusTone';
@@ -44,7 +44,8 @@ export const ComplianceFormsTab: React.FC<{ candidates: Candidate[] }> = ({ cand
   const canManage = access === 'manage';
   const { message, showToast, hideToast } = useToast();
 
-  const [subs, setSubs] = useState<Record<string, FormSubmission>>(() => buildInitialSubmissions(candidates));
+  // Submissions live in the shared compliance store, so the BGV and Onboarding Pack tabs see the same statuses and they survive a refresh.
+  const [subs, setSubs] = useFormSubmissionsCompat();
   const [client, setClient] = useState('all');
   const [formId, setFormId] = useState('all');
   const [status, setStatus] = useState('all');

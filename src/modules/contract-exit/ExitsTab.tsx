@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarClock, DoorOpen, FileX2, Hourglass, Link2, Plus, Search, Upload, UserMinus } from 'lucide-react';
+import { CalendarClock, ClipboardCheck, DoorOpen, FileX2, Hourglass, Link2, Plus, Search, Upload, UserMinus, Wallet } from 'lucide-react';
+import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { KpiCard } from '../../components/page/KpiCard';
 import { KpiDetailPanel, type KpiDetailData } from '../../components/page/KpiDetailPanel';
 import { useKpiDetail } from '../../hooks/useKpiDetail';
@@ -17,10 +18,15 @@ import { InitiateExitDialog } from './exits/InitiateExitDialog';
 import { OnroDialog } from './exits/OnroDialog';
 import { LwdBulkDialog } from './exits/LwdBulkDialog';
 import { ExitCaseDrawer } from './exits/ExitCaseDrawer';
+import { RedeploymentTab } from './exits/RedeploymentTab';
+import { RejoiningTab } from './exits/RejoiningTab';
+import { ExitRulesTab } from './exits/ExitRulesTab';
+import { approvalsDone, clearanceRows, hasWorkflow, useExitWorkflow, workOf } from './exits/exitWorkflow';
 
 type Dialog = 'initiate' | 'onro' | 'lwd' | null;
 
-export const ExitsTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
+const ExitCasesView: React.FC<{ candidates: Candidate[]; onNavigate?: (view: string) => void }> = ({ candidates, onNavigate }) => {
+  const wf = useExitWorkflow();
   const { actor } = useRole();
   const canExit = useFeatureAccess('exit-module') === 'manage';
   const canElig = useFeatureAccess('exit-eligibility') === 'manage';
@@ -54,6 +60,10 @@ export const ExitsTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) 
   const in30 = open.filter((c) => c.lwd && c.lwd >= EXIT_TODAY && c.lwd <= addDays(EXIT_TODAY, 30)).length;
   const awaitingTransfer = open.filter((c) => c.transfer === 'Pending transfer closure').length;
   const onro = cases.filter((c) => c.exitType === 'Offer Not Rolled Out').length;
+  const flowCases = open.filter(hasWorkflow);
+  const awaitingApproval = flowCases.filter((c) => !approvalsDone(workOf(wf, c))).length;
+  const clearancePending = flowCases.filter((c) => approvalsDone(workOf(wf, c)) && clearanceRows(c, workOf(wf, c), wf.rules).some((r) => r.dept.required && r.status === 'Pending')).length;
+  const settlementsToPay = flowCases.filter((c) => workOf(wf, c).settlement.status !== 'Paid' && ['Clearance', 'F&F'].includes(c.status)).length;
 
   const kd = useKpiDetail<'open' | 'notice' | 'transfer' | 'lwd' | 'onro'>();
   const kdTitles = { open: 'Open exit cases', notice: 'In notice period', transfer: 'Awaiting transfer clearance', lwd: 'LWD in next 30 days', onro: 'Offer Not Rolled Out' } as const;
@@ -103,6 +113,11 @@ export const ExitsTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) 
             <KpiCard label="Offer Not Rolled Out" value={onro} detail="All time" icon={FileX2} tone="muted" onClick={() => { setType('Offer Not Rolled Out'); kd.toggle('onro'); }} active={kd.isActive('onro')} />
           </div>
           <KpiDetailPanel detail={detail} onClose={kd.close} />
+          <div className="cc-grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <KpiCard label="Awaiting exit approval" value={awaitingApproval} detail="Cannot start notice yet" icon={ClipboardCheck} tone={awaitingApproval ? 'warn' : 'good'} />
+            <KpiCard label="Clearance pending" value={clearancePending} detail="Departments still to clear" icon={Hourglass} tone={clearancePending ? 'warn' : 'good'} />
+            <KpiCard label="Settlements to pay" value={settlementsToPay} detail="Draft or approved, not yet paid" icon={Wallet} tone={settlementsToPay ? 'violet' : 'good'} className="col-span-2 lg:col-span-1" />
+          </div>
 
           <SectionCard
             title="Exit cases"
@@ -120,7 +135,7 @@ export const ExitsTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) 
             {!canExit && <div className="mb-3"><ViewOnlyNote /></div>}
             <div className="cc-callout tone-info mb-3">
               <Link2 className="w-4 h-4 shrink-0 mt-0.5" />
-              <p>Exit processing depends on the Transfer module, which is not built yet. Each case therefore carries a <strong>Transfer clearance</strong> field (Not applicable / Pending transfer closure / Cleared) that is set by hand and blocks the move to F&amp;F until it is Cleared.</p>
+              <p>Each case carries a <strong>Transfer clearance</strong> field (Not applicable / Pending transfer closure / Cleared). It blocks the move to F&amp;F until it is Cleared, and clears automatically when a redeployment or transfer for the employee is completed. Moving a case on also needs its approval, department clearance and (for closing) a paid settlement.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-3">
               <div className="relative">
@@ -143,10 +158,10 @@ export const ExitsTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) 
             <div className="cc-table-wrap">
               <table className="cc-table">
                 <thead>
-                  <tr><th>Employee</th><th>Client</th><th>Exit type</th><th>Notice date</th><th>Last working day</th><th>Transfer clearance</th><th>Status</th></tr>
+                  <tr><th>Employee</th><th>Client</th><th>Exit type</th><th>Notice date</th><th>Last working day</th><th>Approval</th><th>Clearance</th><th>Transfer clearance</th><th>Status</th></tr>
                 </thead>
                 <tbody>
-                  {rows.length === 0 && <tr><td colSpan={7} className="cc-muted text-center py-6">No exit cases match these filters.</td></tr>}
+                  {rows.length === 0 && <tr><td colSpan={9} className="cc-muted text-center py-6">No exit cases match these filters.</td></tr>}
                   {rows.map((c) => (
                     <tr key={c.id} className="cursor-pointer" onClick={() => setOpenId(c.id)}>
                       <td>
@@ -159,6 +174,8 @@ export const ExitsTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) 
                       <td className="whitespace-nowrap">{c.exitType}</td>
                       <td className="whitespace-nowrap">{formatExitDate(c.noticeDate)}</td>
                       <td className="whitespace-nowrap">{formatExitDate(c.lwd)}</td>
+                      <td className="whitespace-nowrap">{hasWorkflow(c) ? (() => { const w = workOf(wf, c); return w.approvals.length === 0 ? <span className="cc-muted">Not needed</span> : <Chip tone={approvalsDone(w) ? 'good' : w.approvals.some((a) => a.status === 'Rejected') ? 'bad' : 'warn'}>{approvalsDone(w) ? 'Approved' : w.approvals.some((a) => a.status === 'Rejected') ? 'Rejected' : 'Pending'}</Chip>; })() : <span className="cc-muted">n/a</span>}</td>
+                      <td className="whitespace-nowrap tabular-nums">{hasWorkflow(c) ? (() => { const r = clearanceRows(c, workOf(wf, c), wf.rules); return <span>{r.filter((x) => x.status !== 'Pending').length} / {r.length}</span>; })() : <span className="cc-muted">n/a</span>}</td>
                       <td><Chip tone={TRANSFER_TONE[c.transfer]}>{c.transfer}</Chip></td>
                       <td><Chip tone={STATUS_TONE[c.status]}>{c.status}</Chip></td>
                     </tr>
@@ -220,8 +237,30 @@ export const ExitsTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) 
       {dialog === 'initiate' && <InitiateExitDialog candidates={candidates} onClose={() => setDialog(null)} onDone={showToast} />}
       {dialog === 'onro' && <OnroDialog onClose={() => setDialog(null)} onDone={showToast} />}
       {dialog === 'lwd' && <LwdBulkDialog onClose={() => setDialog(null)} onDone={showToast} />}
-      {openId && <ExitCaseDrawer caseId={openId} canManage={canExit} onClose={() => setOpenId(null)} onToast={showToast} />}
+      {openId && <ExitCaseDrawer caseId={openId} canManage={canExit} onClose={() => setOpenId(null)} onToast={showToast} onNavigate={onNavigate} candidates={candidates} />}
       <Toast message={message} onClose={hideToast} />
+    </div>
+  );
+};
+
+type ExitSub = 'cases' | 'redeployment' | 'rejoining' | 'rules';
+const SUBS: { value: ExitSub; label: string }[] = [
+  { value: 'cases', label: 'Exit cases' },
+  { value: 'redeployment', label: 'Redeployment & transfer' },
+  { value: 'rejoining', label: 'Rejoining eligibility' },
+  { value: 'rules', label: 'Exit rules' },
+];
+
+/** Exits: cases and the workflow around them (notice, approvals, clearance, settlement), redeployment, rejoining and the rules behind them. */
+export const ExitsTab: React.FC<{ candidates: Candidate[]; onNavigate?: (view: string) => void }> = ({ candidates, onNavigate }) => {
+  const [sub, setSub] = useState<ExitSub>('cases');
+  return (
+    <div className="cc-stack">
+      <CategoryTabs tabs={SUBS} value={sub} onChange={(v) => setSub(v as ExitSub)} />
+      {sub === 'cases' && <ExitCasesView candidates={candidates} onNavigate={onNavigate} />}
+      {sub === 'redeployment' && <RedeploymentTab candidates={candidates} />}
+      {sub === 'rejoining' && <RejoiningTab />}
+      {sub === 'rules' && <ExitRulesTab />}
     </div>
   );
 };

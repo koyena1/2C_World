@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { safeGetItem, safeSetItem } from '../../../utils/storage';
 import { EXIT_CASES, ELIGIBILITY_RULES, buildSeedExitDocs, type ExitCase, type ExitDocEntry, type ExitDocMap, type EligibilityRule } from '../../../data/mockExitData';
 
 /** Shared in-memory state so Exits and Exit Documents tabs show the same cases (resets on reload). */
@@ -8,10 +9,25 @@ interface State {
   rules: EligibilityRule[];
 }
 
-let state: State = { cases: EXIT_CASES, docs: buildSeedExitDocs(), rules: ELIGIBILITY_RULES };
+const STORAGE_KEY = '2coms_exit_cases_v1';
+const load = (): State => {
+  const raw = safeGetItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      const p = JSON.parse(raw) as State;
+      if (p && Array.isArray(p.cases) && p.docs && Array.isArray(p.rules)) return p;
+    } catch {
+      // fall back to the demo data
+    }
+  }
+  return { cases: EXIT_CASES, docs: buildSeedExitDocs(), rules: ELIGIBILITY_RULES };
+};
+
+let state: State = load();
 const listeners = new Set<() => void>();
 const set = (next: State) => {
   state = next;
+  safeSetItem(STORAGE_KEY, JSON.stringify(next));
   listeners.forEach((l) => l());
 };
 const subscribe = (l: () => void) => {
@@ -20,6 +36,7 @@ const subscribe = (l: () => void) => {
 };
 
 export const useExitStore = (): State => useSyncExternalStore(subscribe, () => state);
+export const getExitState = (): State => state;
 
 export const nextCaseId = (): string => `EX-${1000 + state.cases.length + 1}`;
 export const nextEmpCode = (): string => `EMP-${20410 + state.cases.length + 1}`;

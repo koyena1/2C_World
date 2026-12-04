@@ -9,6 +9,55 @@ export const PLAN_TYPE_LABEL: Record<PlanType, string> = {
   WC: "Workmen's Compensation (WC)",
 };
 
+/** Employee categories a plan can cover (Assets & Insurance eligibility). */
+export type EmployeeCategory = 'Permanent' | 'Contract' | 'NAPS Apprentice';
+export const EMPLOYEE_CATEGORIES: EmployeeCategory[] = ['Permanent', 'Contract', 'NAPS Apprentice'];
+
+/** Demo rule: trainee / apprentice designations and campus hires are NAPS apprentices; a fixed contract end date means Contract. */
+export const employeeCategoryOf = (c: Pick<Candidate, 'designation' | 'endOfContract' | 'source'>): EmployeeCategory =>
+  /apprentice|trainee/i.test(c.designation) || c.source === 'Campus' ? 'NAPS Apprentice' : c.endOfContract ? 'Contract' : 'Permanent';
+
+/** How a plan treats employees who are covered by ESIC (gross within the ceiling and not a NAPS apprentice). */
+export type EsicRule = 'Any' | 'Only ESIC-covered' | 'Only non-ESIC';
+export const ESIC_RULES: EsicRule[] = ['Any', 'Only ESIC-covered', 'Only non-ESIC'];
+
+export interface PlanEligibility {
+  categories: EmployeeCategory[];
+  esicRule: EsicRule;
+}
+
+export type RiskCategory = 'Low' | 'Medium' | 'High';
+export const RISK_CATEGORIES: RiskCategory[] = ['Low', 'Medium', 'High'];
+
+export type RenewalStatus = 'Not started' | 'In progress' | 'Renewed' | 'Lapsed';
+export const RENEWAL_STATUSES: RenewalStatus[] = ['Not started', 'In progress', 'Renewed', 'Lapsed'];
+export interface PlanRenewal {
+  status: RenewalStatus;
+  notes: string;
+  updatedOn: string;
+}
+export interface PlanRenewalRecord {
+  on: string;
+  by: string;
+  previousPolicyNo: string;
+  previousStart: string;
+  previousEnd: string;
+  newPolicyNo: string;
+  newEnd: string;
+}
+
+export type PolicyDocKind = 'Policy schedule' | 'Endorsement' | 'Premium receipt' | 'Claim form' | 'Other';
+export const POLICY_DOC_KINDS: PolicyDocKind[] = ['Policy schedule', 'Endorsement', 'Premium receipt', 'Claim form', 'Other'];
+/** Metadata of an uploaded policy document (the file content itself is not stored in this frontend demo). */
+export interface PolicyDocument {
+  id: string;
+  name: string;
+  kind: PolicyDocKind;
+  sizeKb: number;
+  uploadedBy: string;
+  at: string;
+}
+
 export interface InsurancePlan {
   id: string;
   client: string;
@@ -28,6 +77,17 @@ export interface InsurancePlan {
   parentsCovered: boolean;
   policyStart: string;
   policyEnd: string;
+  /** Optional Assets & Insurance fields; older saved plans simply do not have them. */
+  eligibility?: PlanEligibility;
+  /** Workmen's Compensation risk category. */
+  riskCategory?: RiskCategory;
+  /** false = deactivated (kept on record, not offered for new enrolment). Missing means active. */
+  active?: boolean;
+  /** Policyholder legal entity (Legal & Tax Entities id). */
+  legalEntityId?: string;
+  renewal?: PlanRenewal;
+  renewalHistory?: PlanRenewalRecord[];
+  documents?: PolicyDocument[];
 }
 
 export type EnrolStatus = 'Enrolled' | 'Pending' | 'Opted-out';

@@ -4,6 +4,7 @@
  * and styles/sidebar.css).
  */
 import {
+  Boxes,
   Briefcase,
   Building2,
   Calendar,
@@ -167,6 +168,12 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         icon: FileSignature,
         notify: 'contractExit',
         roles: rolesForView('contract-exit'),
+      },
+      {
+        id: 'assets-insurance',
+        label: 'Assets & Insurance',
+        viewId: 'assets-insurance',
+        icon: Boxes,
       },
       {
         id: 'compliance',

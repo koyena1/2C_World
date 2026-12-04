@@ -70,6 +70,7 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 export const useLegalData = (): LegalState => useSyncExternalStore(subscribe, () => state);
+export const getLegalData = (): LegalState => state;
 
 export type Result = { ok: true } | { ok: false; error: string };
 const fail = (error: string): Result => ({ ok: false, error });

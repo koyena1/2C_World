@@ -1,37 +1,41 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarPlus, Crosshair, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { CalendarPlus, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { cn } from '../../utils/cn';
 import { todayIso } from '../../utils/today';
-import { WEEKDAYS, type Announcement, type AttendanceSettings, type BoundaryType, type ClientLocation, type GeoFence, type LocationHoliday } from '../../data/mockClientData';
-import { clientName, clientService, useClientData } from './clientStore';
+import {
+  DEFAULT_ESIC,
+  demoEsicFor,
+  ESIC_APPLICABILITY,
+  VERIFICATION_STATUSES,
+  WEEKDAYS,
+  type Announcement,
+  type AttendanceSettings,
+  type ClientLocation,
+  type EsicApplicability,
+  type LocationHoliday,
+  type VerificationStatus,
+} from '../../data/mockClientData';
+import { registrationState } from '../legal/legalData';
+import { useLegalData } from '../legal/legalStore';
+import { clientName, clientService, useClientData, type EsicInput } from './clientStore';
+import { esicRegistrationsFor, resolveLegalEntity } from './locationSite';
 import { ConfirmDialog, EmptyRow, Field, formatDate, FormError, SidePanel, StatusChip, SwitchRow } from './ClientUi';
+import { Detail, Notice } from './locationUi';
+import { SiteRulesTab, type RulesSection } from './SiteRulesPanel';
 
-export type LocationTab = 'details' | 'geo' | 'announcements' | 'holidays' | 'attendance';
+export type LocationTab = 'details' | 'site' | 'geo' | 'rules' | 'esic' | 'attendance' | 'holidays' | 'announcements';
 
 const TABS: { value: LocationTab; label: string }[] = [
-  { value: 'details', label: 'Details' },
-  { value: 'geo', label: 'Geo-fencing' },
-  { value: 'announcements', label: 'HR Announcements' },
-  { value: 'holidays', label: 'Holiday Calendar' },
+  { value: 'details', label: 'Basic Information' },
+  { value: 'site', label: 'Site Details' },
+  { value: 'rules', label: 'Site Rules & Geofence' },
+  { value: 'esic', label: 'ESIC Area Check' },
   { value: 'attendance', label: 'Attendance Settings' },
+  { value: 'holidays', label: 'Holiday Calendar' },
+  { value: 'announcements', label: 'HR Announcements' },
 ];
-
-const Detail: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="min-w-0">
-    <p className="cc-muted text-[10px] font-bold uppercase tracking-wider">{label}</p>
-    <div className="cc-title text-xs font-semibold mt-0.5 break-words">{children || '—'}</div>
-  </div>
-);
-
-/** Inline save feedback shown above a tab's form. */
-const Notice: React.FC<{ message: string | null }> = ({ message }) =>
-  message ? (
-    <div role="status" className="tone-good tone-chip rounded-lg px-3 py-2 text-xs font-medium">
-      {message}
-    </div>
-  ) : null;
 
 /* ------------------------------------------------------------------ */
 /* Details                                                              */
@@ -50,12 +54,12 @@ const DetailsTab: React.FC<{ location: ClientLocation }> = ({ location: l }) => 
         </Detail>
         <Detail label="Location name">{l.name}</Detail>
         <Detail label="Location code">{l.code}</Detail>
-        <Detail label="Location type">{l.type}</Detail>
+        <Detail label="Site / plant / branch type">{l.type}</Detail>
         <Detail label="Created">{formatDate(l.createdOn)}</Detail>
-        <Detail label="Address">{[l.address1, l.address2].filter(Boolean).join(', ')}</Detail>
-        <Detail label="City / district">{[l.city, l.district !== l.city ? l.district : ''].filter(Boolean).join(' / ')}</Detail>
-        <Detail label="State">{l.state}</Detail>
-        <Detail label="Additional info">{l.info}</Detail>
+        <Detail label="Location">
+          {l.city}, {l.state}
+        </Detail>
+        <Detail label="Work mode">{l.workMode ?? 'On-site'}</Detail>
       </div>
       <section className="cc-card p-3">
         <h4 className="cc-title text-xs font-bold mb-2">Vacancies at this location ({vacancies.length})</h4>
@@ -94,135 +98,160 @@ const DetailsTab: React.FC<{ location: ClientLocation }> = ({ location: l }) => 
 };
 
 /* ------------------------------------------------------------------ */
-/* Geo-fencing                                                          */
+/* Site details                                                         */
 /* ------------------------------------------------------------------ */
 
-/** Schematic preview of the fence (a circle around the centre, or the polygon scaled to fit). */
-const GeoPreview: React.FC<{ geo: GeoFence }> = ({ geo }) => {
-  const pts = geo.polygon.map((p) => [Number(p.long), Number(p.lat)] as const).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
-  let body: React.ReactNode;
-  if (geo.boundaryType === 'Polygon' && pts.length >= 3) {
-    const xs = pts.map((p) => p[0]);
-    const ys = pts.map((p) => p[1]);
-    const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const span = Math.max(maxX - minX, maxY - minY) || 1;
-    const sx = (x: number) => 20 + ((x - minX) / span) * 160;
-    const sy = (y: number) => 120 - ((y - minY) / span) * 100;
-    body = <polygon points={pts.map(([x, y]) => `${sx(x)},${sy(y)}`).join(' ')} fill="currentColor" fillOpacity="0.15" stroke="currentColor" strokeWidth="2" />;
-  } else if (geo.boundaryType === 'Circle') {
-    const r = Math.min(60, 12 + Math.sqrt(Math.max(geo.radius, 0)) * 1.6);
-    body = (
-      <>
-        <circle cx="100" cy="70" r={r} fill="currentColor" fillOpacity="0.15" stroke="currentColor" strokeWidth="2" strokeDasharray="5 4" />
-        <circle cx="100" cy="70" r="4" fill="currentColor" />
-        <text x="100" y={70 + r + 14} textAnchor="middle" fontSize="10" fill="currentColor">
-          {geo.radius} m
-        </text>
-      </>
-    );
-  } else {
-    body = (
-      <text x="100" y="74" textAnchor="middle" fontSize="10" fill="currentColor" opacity="0.6">
-        Add 3 or more points
-      </text>
-    );
-  }
+const SiteTab: React.FC<{ location: ClientLocation }> = ({ location: l }) => {
+  const data = useClientData();
+  const legal = useLegalData();
+  const client = data.clients.find((c) => c.id === l.clientId);
+  const { entity, inherited } = resolveLegalEntity(legal, client, l);
   return (
-    <svg viewBox="0 0 200 140" className="w-full max-w-[260px] h-auto text-[var(--cc-accent)] rounded-xl border" style={{ borderColor: 'var(--cc-card-border)', background: 'var(--cc-track, transparent)' }} role="img" aria-label="Geo-fence preview">
-      {body}
-    </svg>
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Detail label="Site code">{l.siteCode}</Detail>
+        <Detail label="Location code">{l.code}</Detail>
+        <Detail label="Site / plant / branch type">{l.type}</Detail>
+        <Detail label="Work mode">{l.workMode ?? 'On-site'}</Detail>
+        <Detail label="Address">{[l.address1, l.address2].filter(Boolean).join(', ')}</Detail>
+        <Detail label="City / district">{[l.city, l.district !== l.city ? l.district : ''].filter(Boolean).join(' / ')}</Detail>
+        <Detail label="State">{l.state}</Detail>
+        <Detail label="PIN code">{l.pincode}</Detail>
+        <Detail label="Linked legal entity">
+          {entity ? (
+            <>
+              {entity.name}
+              <span className="cc-muted font-normal"> {inherited ? '(client default)' : '(site specific)'}</span>
+            </>
+          ) : (
+            ''
+          )}
+        </Detail>
+        <Detail label="Effective date">{l.effectiveDate ? formatDate(l.effectiveDate) : ''}</Detail>
+        <Detail label="Additional info">{l.info}</Detail>
+        <Detail label="Remarks">{l.remarks}</Detail>
+      </div>
+      <p className="cc-muted text-[11px]">Use Edit location to change these details. Geo-fence, attendance rules, holidays and announcements have their own tabs.</p>
+    </div>
   );
 };
 
-const GeoTab: React.FC<{ location: ClientLocation }> = ({ location }) => {
-  const [geo, setGeo] = useState<GeoFence>(location.geo);
+/* ------------------------------------------------------------------ */
+/* ESIC area check                                                      */
+/* ------------------------------------------------------------------ */
+
+const EsicTab: React.FC<{ location: ClientLocation }> = ({ location: l }) => {
+  const data = useClientData();
+  const legal = useLegalData();
+  const client = data.clients.find((c) => c.id === l.clientId);
+  const { entity, inherited } = resolveLegalEntity(legal, client, l);
+  const regs = esicRegistrationsFor(legal, entity?.id, l.state);
+  const cur = l.esic ?? DEFAULT_ESIC(l.city);
+  const [f, setF] = useState<EsicInput>({ applicability: cur.applicability, verification: cur.verification, sourceRef: cur.sourceRef, effectiveDate: cur.effectiveDate, remarks: cur.remarks });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-
-  const patch = (p: Partial<GeoFence>) => {
-    setGeo((g) => ({ ...g, ...p }));
+  const set = <K extends keyof EsicInput>(k: K, v: EsicInput[K]) => {
+    setF((x) => ({ ...x, [k]: v }));
     setSaved(null);
   };
-  const patchPoint = (i: number, key: 'lat' | 'long', v: string) => patch({ polygon: geo.polygon.map((p, idx) => (idx === i ? { ...p, [key]: v } : p)) });
-
-  const useBrowserLocation = () => {
-    if (!navigator.geolocation) return setError('This browser cannot provide a location.');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => patch({ lat: pos.coords.latitude.toFixed(6), long: pos.coords.longitude.toFixed(6) }),
-      () => setError('Location permission was denied. Enter the coordinates manually.'),
-      { timeout: 8000 }
-    );
-  };
+  const demo = cur.source === 'Demo mapping';
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = clientService.saveGeoFence(location.id, geo);
+    const res = clientService.saveEsicCheck(l.id, f);
     if (!res.ok) {
       setSaved(null);
       return setError(res.error);
     }
     setError(null);
-    setSaved('Geo-fence saved. Attendance for this location is now checked against it.');
+    setSaved(f.verification === 'Verified' ? 'ESIC area check saved and marked verified against the official source.' : 'ESIC area check saved.');
   };
 
   return (
     <form onSubmit={save} className="space-y-3" noValidate>
-      <p className="cc-muted text-[11px]">Employees can mark attendance only from inside this boundary when geo-fencing is mandatory in Attendance Settings.</p>
+      <div role="note" className={`${demo ? 'tone-warn' : 'tone-good'} tone-chip rounded-lg px-3 py-2 text-xs font-medium`}>
+        {demo
+          ? 'Demo data: this ESIC area mapping is a sample and has not been verified against an official ESIC source. Do not rely on it for compliance.'
+          : `Verified against an official source${cur.sourceRef ? ` (${cur.sourceRef})` : ''}.`}
+      </div>
       <FormError message={error} />
       <Notice message={saved} />
+
+      <section className="cc-card p-3 grid grid-cols-2 gap-3">
+        <Detail label="Client">{clientName(data, l.clientId)}</Detail>
+        <Detail label="Legal entity">
+          {entity ? (
+            <>
+              {entity.name}
+              <span className="cc-muted font-normal"> {inherited ? '(client default)' : '(site specific)'}</span>
+            </>
+          ) : (
+            ''
+          )}
+        </Detail>
+        <Detail label="PIN code">{l.pincode}</Detail>
+        <Detail label="State / city">
+          {l.state} / {l.city}
+        </Detail>
+        <Detail label="Entity ESIC registration">
+          {regs.length === 0 ? (
+            <span className="cc-muted font-normal">None on file for this entity</span>
+          ) : (
+            regs.slice(0, 2).map((r) => (
+              <span key={r.id} className="block">
+                {r.number} · {r.state} <StatusChip status={registrationState(r)} />
+              </span>
+            ))
+          )}
+        </Detail>
+        <Detail label="Current status">
+          <StatusChip status={cur.applicability} /> <StatusChip status={cur.verification} />
+        </Detail>
+      </section>
+      {!l.pincode && <p className="tone-warn tone-chip rounded-lg px-3 py-2 text-xs">This site has no PIN code. Use Edit location to add it before saving the check.</p>}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Latitude" required>
-          <input className="cc-input" inputMode="decimal" value={geo.lat} onChange={(e) => patch({ lat: e.target.value })} placeholder="19.0760" />
+        <Field label="ESIC applicability">
+          <SelectMenu className="cc-input" value={f.applicability} onChange={(e) => set('applicability', e.target.value as EsicApplicability)}>
+            {ESIC_APPLICABILITY.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </SelectMenu>
         </Field>
-        <Field label="Longitude" required>
-          <input className="cc-input" inputMode="decimal" value={geo.long} onChange={(e) => patch({ long: e.target.value })} placeholder="72.8777" />
+        <Field label="Verification status">
+          <SelectMenu className="cc-input" value={f.verification} onChange={(e) => set('verification', e.target.value as VerificationStatus)}>
+            {VERIFICATION_STATUSES.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </SelectMenu>
+        </Field>
+        <Field label="Effective date" required={f.verification === 'Verified'}>
+          <input className="cc-input" type="date" value={f.effectiveDate} onChange={(e) => set('effectiveDate', e.target.value)} />
+        </Field>
+        <Field label="Official source reference" required={f.verification === 'Verified'} hint="ESIC notification, circular or portal reference">
+          <input className="cc-input" value={f.sourceRef} maxLength={120} onChange={(e) => set('sourceRef', e.target.value)} />
+        </Field>
+        <Field label="Remarks" className="sm:col-span-2" hint={`${f.remarks.length}/300`}>
+          <textarea className="cc-input !h-16 !py-2 resize-none" value={f.remarks} onChange={(e) => set('remarks', e.target.value.slice(0, 300))} />
         </Field>
       </div>
-      <button type="button" className="cc-btn cc-btn-secondary" onClick={useBrowserLocation}>
-        <Crosshair className="w-3.5 h-3.5" /> Use my current location
-      </button>
-
-      <Field label="Boundary type">
-        <div className="flex gap-2" role="radiogroup" aria-label="Boundary type">
-          {(['Circle', 'Polygon'] as BoundaryType[]).map((t) => (
-            <label key={t} className={cn('cc-btn cc-btn-secondary cursor-pointer', geo.boundaryType === t && '!border-[var(--cc-accent)] !text-[var(--cc-accent)]')}>
-              <input type="radio" name="boundary" className="sr-only" checked={geo.boundaryType === t} onChange={() => patch({ boundaryType: t })} />
-              {t}
-            </label>
-          ))}
-        </div>
-      </Field>
-
-      {geo.boundaryType === 'Circle' ? (
-        <Field label="Boundary radius (metres)" required hint="Between 10 and 5000 metres">
-          <input className="cc-input" type="number" min={10} max={5000} value={geo.radius} onChange={(e) => patch({ radius: Number(e.target.value) })} />
-        </Field>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <p className="cc-label !mb-0">Polygon points ({geo.polygon.length})</p>
-            <button type="button" className="cc-btn cc-btn-secondary !h-8" onClick={() => patch({ polygon: [...geo.polygon, { lat: geo.lat, long: geo.long }] })}>
-              <Plus className="w-3.5 h-3.5" /> Add point
-            </button>
-          </div>
-          {geo.polygon.length === 0 && <p className="cc-muted text-[11px]">Add at least 3 points that outline the work area.</p>}
-          {geo.polygon.map((p, i) => (
-            <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2 items-center">
-              <input className="cc-input" aria-label={`Point ${i + 1} latitude`} value={p.lat} onChange={(e) => patchPoint(i, 'lat', e.target.value)} placeholder="Latitude" />
-              <input className="cc-input" aria-label={`Point ${i + 1} longitude`} value={p.long} onChange={(e) => patchPoint(i, 'long', e.target.value)} placeholder="Longitude" />
-              <button type="button" className="cc-btn cc-btn-secondary !px-2" aria-label={`Remove point ${i + 1}`} onClick={() => patch({ polygon: geo.polygon.filter((_, idx) => idx !== i) })}>
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <GeoPreview geo={geo} />
-
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-between gap-2">
+        <button
+          type="button"
+          className="cc-btn cc-btn-secondary"
+          onClick={() => {
+            setF((x) => ({ ...x, applicability: demoEsicFor(l.city), verification: 'Unverified', sourceRef: '' }));
+            setSaved(null);
+          }}
+        >
+          Reset to demo mapping
+        </button>
         <button type="submit" className="cc-btn cc-btn-primary">
-          <Save className="w-3.5 h-3.5" /> Save geo-fence
+          <Save className="w-3.5 h-3.5" /> Save ESIC check
         </button>
       </div>
     </form>
@@ -582,7 +611,7 @@ const AttendanceTab: React.FC<{ location: ClientLocation }> = ({ location }) => 
 
 export const LocationPanel: React.FC<{ locationId: string; initialTab?: LocationTab; onClose: () => void; onEdit: (l: ClientLocation) => void }> = ({ locationId, initialTab = 'details', onClose, onEdit }) => {
   const data = useClientData();
-  const [tab, setTab] = useState<LocationTab>(initialTab);
+  const [tab, setTab] = useState<LocationTab>(initialTab === 'geo' ? 'rules' : initialTab);
   const location = data.locations.find((l) => l.id === locationId);
   if (!location) return null;
 
@@ -599,10 +628,12 @@ export const LocationPanel: React.FC<{ locationId: string; initialTab?: Location
       {/* key: switching location or tab resets each form to the saved data */}
       <div key={`${location.id}-${tab}`}>
         {tab === 'details' && <DetailsTab location={location} />}
-        {tab === 'geo' && <GeoTab location={location} />}
-        {tab === 'announcements' && <AnnouncementTab location={location} />}
-        {tab === 'holidays' && <HolidayTab location={location} />}
+        {tab === 'site' && <SiteTab location={location} />}
+        {tab === 'rules' && <SiteRulesTab location={location} initialSection={'geofence' as RulesSection} />}
+        {tab === 'esic' && <EsicTab location={location} />}
         {tab === 'attendance' && <AttendanceTab location={location} />}
+        {tab === 'holidays' && <HolidayTab location={location} />}
+        {tab === 'announcements' && <AnnouncementTab location={location} />}
       </div>
     </SidePanel>
   );

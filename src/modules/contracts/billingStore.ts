@@ -61,6 +61,7 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 export const useBilling = (): BillingState => useSyncExternalStore(subscribe, () => state);
+export const getBilling = (): BillingState => state;
 
 let seq = 0;
 const newId = (p: string) => `${p}-${Date.now().toString(36)}${(seq++).toString(36)}`;

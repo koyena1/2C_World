@@ -10,6 +10,8 @@ import { EsicValidationTab } from './EsicValidationTab';
 import { PfConfigTab } from './PfConfigTab';
 import { ComplianceFormsTab } from './ComplianceFormsTab';
 import { InsuranceTab } from './InsuranceTab';
+import { BgvTab } from './BgvTab';
+import { OnboardingPackTab } from './OnboardingPackTab';
 
 interface Props {
   candidates: Candidate[];
@@ -22,6 +24,8 @@ const TABS: { value: string; label: string; features: FeatureId[]; Panel: React.
   { value: 'esic', label: 'ESIC Validation', features: ['esic-validation'], Panel: EsicValidationTab },
   { value: 'pf', label: 'PF Configuration', features: ['pf-config'], Panel: PfConfigTab },
   { value: 'forms', label: 'Forms', features: ['compliance-forms'], Panel: ComplianceFormsTab },
+  { value: 'bgv', label: 'BGV', features: ['bgv'], Panel: BgvTab },
+  { value: 'pack', label: 'Onboarding Pack', features: ['bgv'], Panel: OnboardingPackTab },
   { value: 'insurance', label: 'Insurance', features: ['insurance'], Panel: InsuranceTab },
 ];
 
@@ -37,7 +41,7 @@ export const ComplianceModule: React.FC<Props> = ({ candidates, initialTab }) =>
 
   return (
     <div className="flex-1 flex flex-col">
-      <PageHeader icon={Scale} title="Compliance" subtitle="UAN & ESIC tracking, ESIC validation, PF configuration, statutory forms and insurance" />
+      <PageHeader icon={Scale} title="Compliance" subtitle="UAN & ESIC tracking, ESIC validation, PF configuration, statutory forms, BGV, onboarding pack and insurance" />
       <div className="cc-container cc-stack py-5">
         <CategoryTabs tabs={tabs.map((t) => ({ value: t.value, label: t.label }))} value={current?.value ?? ''} onChange={setActive} />
         {current && <current.Panel key={current.value} candidates={candidates} />}

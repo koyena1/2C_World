@@ -44,6 +44,7 @@ const subscribe = (l: () => void) => {
 };
 
 export const useContracts = (): ContractsState => useSyncExternalStore(subscribe, () => state);
+export const getContracts = (): ContractsState => state;
 
 let seq = 0;
 const newId = (p: string) => `${p}-${Date.now().toString(36)}${(seq++).toString(36)}`;

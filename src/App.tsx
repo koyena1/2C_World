@@ -28,6 +28,7 @@ import { useToast } from './hooks/useToast';
 import { createCandidateFromInvite } from './utils/candidateFactory';
 import { ComplianceModule } from './modules/compliance/ComplianceModule';
 import { ContractExitModule } from './modules/contract-exit/ContractExitModule';
+import { AssetsInsuranceModule } from './modules/assets-insurance/AssetsInsuranceModule';
 import { RoleProvider } from './context/RoleContext';
 import { PayrollPage } from './modules/payroll/PayrollPage';
 import { LmsPage } from './modules/lms/LmsPage';
@@ -224,6 +225,8 @@ function AppContent() {
       {currentView === 'compliance' && canOpenView('compliance', activeRole) && <ComplianceModule candidates={candidates} />}
 
       {currentView === 'contract-exit' && canOpenView('contract-exit', activeRole) && <ContractExitModule candidates={candidates} onNavigate={handleSidebarNavigate} />}
+
+      {currentView === 'assets-insurance' && <AssetsInsuranceModule candidates={candidates} onNavigate={handleSidebarNavigate} />}
 
       {currentView === 'payroll' && canOpenView('payroll', activeRole) && <PayrollPage candidates={candidates} />}
 

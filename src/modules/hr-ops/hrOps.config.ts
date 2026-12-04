@@ -42,7 +42,8 @@ export type FeatureId =
   | 'exit-module' // 20 Contract & Exit -> Exits
   | 'contract-closure' // 21 Contract & Exit -> Contracts
   | 'exit-documentation' // 22 Contract & Exit -> Exit Documents
-  | 'id-cards'; // 23 Candidate Pipeline -> ID Card Management
+  | 'id-cards' // 23 Candidate Pipeline -> ID Card Management
+  | 'bgv'; // 24 Compliance -> BGV Management
 
 export interface FeatureConfig {
   /** Requirement number (1-22) from the brief. */
@@ -82,6 +83,7 @@ export const FEATURES: Record<FeatureId, FeatureConfig> = {
   'contract-closure': f(21, 'Contract Closure Module', 'manage', 'manage', 'view'),
   'exit-documentation': f(22, 'Exit Documentation Workflow', 'manage', 'manage', 'view'),
   'id-cards': f(23, 'ID Card Management - Bulk Generation & Printing', 'manage', 'manage', 'view'),
+  bgv: f(24, 'BGV Management & Onboarding Compliance Pack', 'manage', 'manage', 'view'),
 };
 
 export const accessFor = (feature: FeatureId, role: string): AccessLevel =>
@@ -94,7 +96,7 @@ export const bestAccess = (features: FeatureId[], role: string): AccessLevel => 
 };
 
 /** Compliance and Contract & Exit tabs, each backed by one or more features. */
-export const COMPLIANCE_FEATURES: FeatureId[] = ['uan-esic-log', 'esic-validation', 'pf-config', 'compliance-forms', 'insurance'];
+export const COMPLIANCE_FEATURES: FeatureId[] = ['uan-esic-log', 'esic-validation', 'pf-config', 'compliance-forms', 'insurance', 'bgv'];
 export const CONTRACT_EXIT_FEATURES: FeatureId[] = [
   'contract-closure',
   'auto-calls',

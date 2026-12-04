@@ -15,10 +15,11 @@ import { clientService, getOverviewClient, getOverviewMode, industryName, setOve
 import { completenessItems, completenessPercent, HEX_RE, missingForSubmit, overviewPermissions, resolveProfile, WELCOME_MAX } from './clientOverview';
 import { ClientAvatar, ClientDialog } from './ClientListPage';
 import { ClientSummaryTab } from './ClientSummaryTab';
+import { ClientIndustryDefaultsTab } from './IndustryTemplateViews';
 import { Field, formatDate, FormError, Modal, StatusChip, Switch } from './ClientUi';
 
 const MAX_LOGO_BYTES = 150 * 1024;
-type TabId = 'overview' | 'basic' | 'tracks';
+type TabId = 'overview' | 'basic' | 'tracks' | 'industry';
 
 const ReadOnly: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="min-w-0">
@@ -302,10 +303,12 @@ const OverviewEditor: React.FC<{ clientId: string; onBack: () => void; onSwitch:
             { value: 'overview', label: 'Overview' },
             { value: 'basic', label: 'Basic Info & Approval' },
             { value: 'tracks', label: 'Staffing Tracks & Branding' },
+            { value: 'industry', label: 'Industry Defaults' },
           ]}
         />
 
         {tab === 'overview' && <ClientSummaryTab client={client} onNavigate={onNavigate} />}
+        {tab === 'industry' && <ClientIndustryDefaultsTab client={client} onToast={showToast} />}
 
         {tab === 'basic' && (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] items-start">

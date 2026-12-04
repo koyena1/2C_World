@@ -1,6 +1,7 @@
 /** Mock data for Compliance -> Forms (digital replication of statutory forms). Frontend simulation only. */
 import type { Candidate } from '../types/onboarding';
 import { DASHBOARD_REFERENCE_DATE } from '../modules/dashboard/dashboard.metrics';
+import { employeeCategoryOf } from './mockInsuranceData';
 
 export type FormStatus = 'Not started' | 'Draft' | 'Submitted' | 'Verified' | 'Returned';
 export const FORM_STATUSES: FormStatus[] = ['Not started', 'Draft', 'Submitted', 'Verified', 'Returned'];
@@ -268,6 +269,120 @@ export const FORM_DEFS: FormDef[] = [
       },
     ],
     validate: (v): Record<string, string> => (v.other === 'Yes' && !v.otherName?.trim() ? { otherName: 'Enter the name of the other employer.' } : {}),
+  },
+  {
+    id: 'clra-declaration',
+    code: 'CLRA Declaration',
+    name: 'Contract Labour Declaration (CLRA)',
+    authority: 'Contract Labour (Regulation & Abolition) Act, 1970',
+    summary: "Engagement declaration for contract labour working at a principal employer's establishment.",
+    appliesNote: 'Contract employees',
+    appliesTo: (c) => employeeCategoryOf(c) === 'Contract',
+    declaration: 'I confirm that I am engaged through the contractor named above, that the particulars are correct and that I have received my wage terms in writing.',
+    sections: [
+      {
+        title: 'A. Worker details',
+        fields: [
+          { key: 'name', label: 'Name of worker', type: 'text', required: true, prefill: fullName },
+          { key: 'father', label: "Father's / Husband's name", type: 'text', required: true, prefill: (c) => c.fatherName },
+          { key: 'dob', label: 'Date of birth', type: 'date', required: true, prefill: (c) => c.dob },
+          { key: 'mobile', label: 'Mobile number', type: 'text', required: true, pattern: /^\d{10}$/, patternMsg: 'Enter a 10-digit mobile number.', prefill: digits10 },
+        ],
+      },
+      {
+        title: 'B. Engagement',
+        fields: [
+          { key: 'principal', label: 'Principal employer', type: 'text', required: true, prefill: (c) => c.clientName },
+          { key: 'licence', label: 'Contractor licence number', type: 'text', required: true, pattern: /^[A-Z]{2,5}\/[A-Z0-9/-]{4,24}$/, patternMsg: 'Licence looks like CLRA/MH/2025/0457.', sample: 'CLRA/MH/2025/0457' },
+          { key: 'nature', label: 'Nature of work', type: 'select', options: ['Skilled', 'Semi-skilled', 'Unskilled', 'Clerical'], required: true, sample: 'Skilled' },
+          { key: 'place', label: 'Place of work', type: 'text', required: true, prefill: (c) => c.workLocation },
+          { key: 'wagePeriod', label: 'Wage period', type: 'select', options: ['Monthly', 'Weekly', 'Daily'], required: true, sample: 'Monthly' },
+          { key: 'start', label: 'Engagement start', type: 'date', required: true, prefill: (c) => c.dateOfJoining },
+          { key: 'end', label: 'Engagement end', type: 'date', required: true, prefill: (c) => c.endOfContract ?? '' },
+        ],
+      },
+    ],
+    validate: (v): Record<string, string> => (v.start && v.end && v.end < v.start ? { end: 'Engagement end cannot be before the start date.' } : {}),
+  },
+  {
+    id: 'naps-enrolment',
+    code: 'NAPS Enrolment',
+    name: 'NAPS Apprentice Enrolment',
+    authority: 'National Apprenticeship Promotion Scheme / Apprentices Act, 1961',
+    summary: 'Apprentice registration on the apprenticeship portal with training period and stipend.',
+    appliesNote: 'NAPS apprentices',
+    appliesTo: (c) => employeeCategoryOf(c) === 'NAPS Apprentice',
+    declaration: 'I declare that I am at least 14 years old, that the details are true and that I will complete the apprenticeship training as per the contract.',
+    sections: [
+      {
+        title: 'A. Apprentice',
+        fields: [
+          { key: 'name', label: 'Name of apprentice', type: 'text', required: true, prefill: fullName },
+          { key: 'dob', label: 'Date of birth', type: 'date', required: true, prefill: (c) => c.dob },
+          { key: 'qualification', label: 'Highest qualification', type: 'text', required: true, prefill: (c) => c.highestQualification },
+          { key: 'mobile', label: 'Mobile number', type: 'text', required: true, pattern: /^\d{10}$/, patternMsg: 'Enter a 10-digit mobile number.', prefill: digits10 },
+        ],
+      },
+      {
+        title: 'B. Portal registration',
+        fields: [
+          { key: 'portalId', label: 'Apprenticeship portal registration no.', type: 'text', required: true, pattern: /^[A-Z0-9]{8,14}$/, patternMsg: 'Registration number has 8 to 14 letters or digits.', sample: 'APPR20260457' },
+          { key: 'establishment', label: 'Establishment code', type: 'text', required: true, pattern: /^[A-Z]{2,4}\d{4,8}$/, patternMsg: 'Establishment code looks like E0417735.', sample: 'EM204518' },
+          { key: 'tradeType', label: 'Trade type', type: 'select', options: ['Designated trade', 'Optional trade'], required: true, sample: 'Designated trade' },
+        ],
+      },
+      {
+        title: 'C. Training and stipend',
+        fields: [
+          { key: 'start', label: 'Training start', type: 'date', required: true, prefill: (c) => c.dateOfJoining },
+          { key: 'end', label: 'Training end', type: 'date', required: true, sample: '2027-12-31' },
+          { key: 'months', label: 'Duration (months)', type: 'number', required: true, sample: '12' },
+          { key: 'stipend', label: 'Monthly stipend (Rs)', type: 'number', required: true, sample: '9000' },
+        ],
+      },
+    ],
+    validate: (v): Record<string, string> => {
+      const e: Record<string, string> = {};
+      if (v.start && v.end && v.end <= v.start) e.end = 'Training end must be after the start date.';
+      const m = Number(v.months);
+      if (v.months && (!Number.isInteger(m) || m < 6 || m > 36)) e.months = 'Duration must be a whole number between 6 and 36 months.';
+      if (v.stipend && Number(v.stipend) <= 0) e.stipend = 'Stipend must be greater than zero.';
+      if (v.dob && v.start) {
+        const age = (Date.parse(v.start) - Date.parse(v.dob)) / (365.25 * 86400000);
+        if (age < 14) e.dob = 'An apprentice must be at least 14 years old on the training start date.';
+      }
+      return e;
+    },
+  },
+  {
+    id: 'naps-contract',
+    code: 'Apprenticeship Contract',
+    name: 'Apprenticeship Contract (NAPS)',
+    authority: 'Apprentices Act, 1961',
+    summary: 'Contract of apprenticeship between the establishment and the apprentice.',
+    appliesNote: 'NAPS apprentices',
+    appliesTo: (c) => employeeCategoryOf(c) === 'NAPS Apprentice',
+    declaration: 'We agree to the terms of this apprenticeship contract and to register it with the apprenticeship adviser.',
+    sections: [
+      {
+        title: 'A. Contract',
+        fields: [
+          { key: 'contractNo', label: 'Contract number', type: 'text', required: true, pattern: /^[A-Z0-9/-]{6,24}$/, patternMsg: 'Contract number uses 6 to 24 letters, digits, / or -.', sample: 'APC/2026/0457' },
+          { key: 'contractDate', label: 'Contract date', type: 'date', required: true, prefill: (c) => c.dateOfJoining },
+          { key: 'apprentice', label: 'Apprentice', type: 'text', required: true, prefill: fullName },
+          { key: 'guardian', label: "Guardian's name (if under 18)", type: 'text', prefill: (c) => c.fatherName },
+        ],
+      },
+      {
+        title: 'B. Training arrangement',
+        fields: [
+          { key: 'location', label: 'Training location', type: 'text', required: true, prefill: (c) => c.workLocation },
+          { key: 'supervisor', label: 'Training supervisor', type: 'text', required: true, sample: 'Mr. A. Kulkarni' },
+          { key: 'terms', label: 'Terms accepted by apprentice', type: 'select', options: ['Accepted', 'Not accepted'], required: true, sample: 'Accepted' },
+        ],
+      },
+    ],
+    validate: (v): Record<string, string> => (v.terms === 'Not accepted' ? { terms: 'The apprentice must accept the contract terms before it can be submitted.' } : {}),
   },
 ];
 

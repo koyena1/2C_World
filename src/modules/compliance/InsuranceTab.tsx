@@ -16,15 +16,14 @@ import { MeterBlock, Reveal } from '../../components/page/MotionBits';
 import { Chip, ProgressBar } from '../dashboard/command-center/shared';
 import {
   ENROL_STATUSES,
-  INITIAL_PLANS,
   PLAN_TYPE_LABEL,
-  buildInitialEnrolments,
   policyHealth,
   premiumSplit,
   type EnrolStatus,
   type Enrolment,
   type InsurancePlan,
 } from '../../data/mockInsuranceData';
+import { useInsuranceStateCompat } from '../assets-insurance/insurance/insuranceStore';
 import { EnrolDialog } from './insurance/EnrolDialog';
 import { PlanDialog } from './insurance/PlanDialog';
 import { ViewOnlyNote, fmtDate, fmtInr } from './esic/ui';
@@ -49,11 +48,11 @@ export const InsuranceTab: React.FC<{ candidates: Candidate[] }> = ({ candidates
   const canManage = access === 'manage';
   const { message, showToast, hideToast } = useToast();
 
-  const [plans, setPlans] = useState<InsurancePlan[]>(INITIAL_PLANS);
-  const [enrolments, setEnrolments] = useState<Enrolment[]>(() => buildInitialEnrolments(candidates));
+  // Plans and enrolments live in one shared store, so Assets & Insurance -> Insurance Cover shows the same records.
+  const { plans, enrolments, setPlans, setEnrolments } = useInsuranceStateCompat();
 
-  const clients = useMemo(() => Array.from(new Set([...INITIAL_PLANS.map((p) => p.client), ...candidates.map((c) => c.clientName)])).sort(), [candidates]);
-  const [client, setClient] = useState(clients.find((c) => INITIAL_PLANS.some((p) => p.client === c)) ?? clients[0] ?? '');
+  const clients = useMemo(() => Array.from(new Set([...plans.map((p) => p.client), ...candidates.map((c) => c.clientName)])).sort(), [plans, candidates]);
+  const [client, setClient] = useState(clients.find((c) => plans.some((p) => p.client === c)) ?? clients[0] ?? '');
   const [planFilter, setPlanFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [limit, setLimit] = useState(PAGE_SIZE);

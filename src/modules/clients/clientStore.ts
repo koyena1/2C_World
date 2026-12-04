@@ -2,7 +2,20 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   buildSeedState,
   DEFAULT_ATTENDANCE,
+  DEFAULT_ESIC,
   DEFAULT_GEOFENCE,
+  DEFAULT_SITE_RULES,
+  CONTACT_DEPARTMENTS,
+  DEFAULT_DEPARTMENT,
+  SEED_ESCALATIONS,
+  type EscalationRule,
+  type BiometricRules,
+  type PickupPoint,
+  type ShiftHolidayRules,
+  type SiteRules,
+  type WageZoneEntry,
+  type EsicAreaCheck,
+  type WorkMode,
   DEFAULT_HOLIDAYS,
   type Announcement,
   type ApprovalStatus,
@@ -22,9 +35,14 @@ import {
   type Vacancy,
   type VacancyStatus,
 } from '../../data/mockClientData';
+import { seedIndustryExtras } from '../../data/industryTemplateDefaults';
+import { enrichVacancy } from '../../data/vacancyDefaults';
 import { safeGetItem, safeSetItem } from '../../utils/storage';
 import { todayIso } from '../../utils/today';
 import type { AppRole } from '../hr-ops/hrOps.config';
+import { INITIAL_SHIFTS, INITIAL_WEEKOFF_PATTERNS } from '../../data/mockAttendanceData';
+import { INITIAL_HOLIDAY_CALENDARS } from '../../data/mockHolidayMasterData';
+import { siteRulesAccess } from './locationSite';
 import { CODE_RE, HEX_RE, WELCOME_MAX, completenessItems, missingForSubmit, overviewPermissions, resolveProfile } from './clientOverview';
 
 /**
@@ -47,6 +65,15 @@ const APPROVAL_FROM_VERIFICATION: Record<Client['verification'], ApprovalStatus>
 
 const normalize = (s: ClientState): ClientState => ({
   ...s,
+  // Vacancies saved before job-opening details existed get starting values and the new status names.
+  vacancies: s.vacancies.map((v, i) => enrichVacancy(v, i, s)),
+  // Industries saved before templates existed get a category and (for the demo industries) a starting template.
+  industries: s.industries.map((i) => ({ ...i, ...seedIndustryExtras(i) })),
+  // UI-10: sites saved before the extra fields existed get safe defaults (no data is rewritten otherwise).
+  spocs: s.spocs.map((x) => (x.department ? x : { ...x, department: DEFAULT_DEPARTMENT[x.type] })),
+  // Data saved before UI-12 has no escalation matrix: start from the demo chains.
+  escalations: s.escalations ?? SEED_ESCALATIONS,
+  locations: s.locations.map((l) => ({ ...l, workMode: l.workMode ?? 'On-site', esic: l.esic ?? DEFAULT_ESIC(l.city), siteRules: l.siteRules ?? DEFAULT_SITE_RULES() })),
   clients: s.clients.map((c) => {
     const approval = resolveProfile(c).approval;
     return c.verification === VERIFICATION_FOR[approval] ? c : { ...c, verification: VERIFICATION_FOR[approval] };
@@ -102,7 +129,7 @@ const PHONE_RE = /^[6-9]\d{9}$/;
 /* Industries                                                           */
 /* ------------------------------------------------------------------ */
 
-export type IndustryInput = Pick<Industry, 'name' | 'description' | 'status'>;
+export type IndustryInput = Pick<Industry, 'name' | 'description' | 'status'> & { category?: Industry['category'] };
 
 const validateIndustry = (input: IndustryInput, id?: string): string | null => {
   if (!input.name.trim()) return 'Industry name is required.';
@@ -114,7 +141,7 @@ const validateIndustry = (input: IndustryInput, id?: string): string | null => {
 const addIndustry = (input: IndustryInput): Result<Industry> => {
   const error = validateIndustry(input);
   if (error) return fail(error);
-  const item: Industry = { id: newId('ind'), name: input.name.trim(), description: input.description.trim(), status: input.status, createdOn: todayIso() };
+  const item: Industry = { id: newId('ind'), name: input.name.trim(), description: input.description.trim(), status: input.status, category: input.category ?? 'Other', template: undefined, createdOn: todayIso() };
   commit({ ...state, industries: [item, ...state.industries] });
   return ok(item);
 };
@@ -122,7 +149,7 @@ const addIndustry = (input: IndustryInput): Result<Industry> => {
 const updateIndustry = (id: string, input: IndustryInput): Result => {
   const error = validateIndustry(input, id);
   if (error) return fail(error);
-  commit({ ...state, industries: state.industries.map((i) => (i.id === id ? { ...i, name: input.name.trim(), description: input.description.trim(), status: input.status } : i)) });
+  commit({ ...state, industries: state.industries.map((i) => (i.id === id ? { ...i, name: input.name.trim(), description: input.description.trim(), status: input.status, category: input.category ?? i.category } : i)) });
   return ok();
 };
 
@@ -302,10 +329,21 @@ export const clientCompleteness = completenessItems;
 /* Locations                                                            */
 /* ------------------------------------------------------------------ */
 
-export type LocationInput = Pick<
-  ClientLocation,
-  'clientId' | 'name' | 'code' | 'type' | 'address1' | 'address2' | 'state' | 'city' | 'district' | 'info' | 'status'
->;
+export type LocationInput = Pick<ClientLocation, 'clientId' | 'name' | 'code' | 'type' | 'address1' | 'address2' | 'state' | 'city' | 'district' | 'info' | 'status'> &
+  Partial<Pick<ClientLocation, 'siteCode' | 'legalEntityId' | 'workMode' | 'pincode' | 'effectiveDate' | 'remarks'>> & { esicApplicability?: EsicAreaCheck['applicability'] };
+
+const SITE_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9-]{1,15}$/;
+const PINCODE = /^[1-9]\d{5}$/;
+
+/** Extra site fields: normalised copy of the optional input values. */
+const siteExtras = (input: LocationInput) => ({
+  siteCode: (input.siteCode ?? '').trim().toUpperCase(),
+  legalEntityId: input.legalEntityId ?? '',
+  workMode: (input.workMode ?? 'On-site') as WorkMode,
+  pincode: (input.pincode ?? '').trim(),
+  effectiveDate: input.effectiveDate ?? '',
+  remarks: (input.remarks ?? '').trim(),
+});
 
 const validateLocation = (input: LocationInput, id?: string, pending: ClientLocation[] = []): string | null => {
   const all = [...pending, ...state.locations];
@@ -317,14 +355,26 @@ const validateLocation = (input: LocationInput, id?: string, pending: ClientLoca
   if (!input.address1.trim()) return 'Address line 1 is required.';
   if (!input.state) return 'Select a state.';
   if (!input.city) return 'Select a city.';
+  const sc = (input.siteCode ?? '').trim();
+  if (sc && !SITE_CODE_RE.test(sc)) return 'Site code must be 2 to 16 letters, digits or hyphens.';
+  if (sc && all.some((l) => l.id !== id && l.clientId === input.clientId && (l.siteCode ?? '').toUpperCase() === sc.toUpperCase())) return 'This site code already exists for the selected client.';
+  const pin = (input.pincode ?? '').trim();
+  if (pin && !PINCODE.test(pin)) return 'PIN code must be 6 digits and cannot start with 0.';
+  if (input.workMode && !['On-site', 'Hybrid', 'Remote'].includes(input.workMode)) return 'Select a valid work mode.';
+  if (input.effectiveDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveDate)) return 'Enter a valid effective date.';
+  if ((input.remarks ?? '').length > 300) return 'Remarks must be 300 characters or fewer.';
   return null;
 };
 
 const addLocation = (input: LocationInput): Result<ClientLocation> => {
   const error = validateLocation(input);
   if (error) return fail(error);
+  const { esicApplicability, ...base } = input;
   const item: ClientLocation = {
-    ...input,
+    ...base,
+    ...siteExtras(input),
+    esic: { ...DEFAULT_ESIC(input.city), ...(esicApplicability ? { applicability: esicApplicability } : {}) },
+    siteRules: DEFAULT_SITE_RULES(),
     id: newId('loc'),
     name: input.name.trim(),
     code: input.code.trim(),
@@ -341,7 +391,39 @@ const addLocation = (input: LocationInput): Result<ClientLocation> => {
 const updateLocation = (id: string, input: LocationInput): Result => {
   const error = validateLocation(input, id);
   if (error) return fail(error);
-  commit({ ...state, locations: state.locations.map((l) => (l.id === id ? { ...l, ...input, name: input.name.trim(), code: input.code.trim() } : l)) });
+  const { esicApplicability, ...base } = input;
+  commit({
+    ...state,
+    locations: state.locations.map((l) => {
+      if (l.id !== id) return l;
+      const cur = l.esic ?? DEFAULT_ESIC(l.city);
+      // Changing the applicability by hand invalidates an earlier verification.
+      const esic = esicApplicability && esicApplicability !== cur.applicability ? { ...cur, applicability: esicApplicability, verification: 'Unverified' as const, source: 'Demo mapping' as const, sourceRef: '' } : cur;
+      return { ...l, ...base, ...siteExtras(input), esic, name: input.name.trim(), code: input.code.trim() };
+    }),
+  });
+  return ok();
+};
+
+export type EsicInput = Pick<EsicAreaCheck, 'applicability' | 'verification' | 'sourceRef' | 'effectiveDate' | 'remarks'>;
+
+/** ESIC area check. "Verified" needs an official reference, an effective date and a determinate applicability. */
+const saveEsicCheck = (locationId: string, input: EsicInput): Result => {
+  const loc = state.locations.find((l) => l.id === locationId);
+  if (!loc) return fail('Location not found.');
+  if (!loc.pincode) return fail('Add the site PIN code (Edit location) before saving the ESIC area check.');
+  if (input.effectiveDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveDate)) return fail('Enter a valid effective date.');
+  if (input.remarks.length > 300) return fail('Remarks must be 300 characters or fewer.');
+  if (input.verification === 'Verified') {
+    if (input.applicability === 'Requires Verification') return fail('Choose Applicable or Not Applicable before marking the check Verified.');
+    if (!input.sourceRef.trim()) return fail('Enter the official source reference (ESIC notification or portal reference) to mark this Verified.');
+    if (!input.effectiveDate) return fail('Enter the effective date to mark this Verified.');
+  }
+  const verified = input.verification === 'Verified';
+  patchLocation(locationId, (l) => ({
+    ...l,
+    esic: { ...input, sourceRef: input.sourceRef.trim(), remarks: input.remarks.trim(), source: verified ? 'Official source' : 'Demo mapping' },
+  }));
   return ok();
 };
 
@@ -350,11 +432,19 @@ const setLocationStatus = (id: string, status: LocationStatus): Result => {
   return ok();
 };
 
+/** Used by the vacancy workflow (vacancyWorkflow.ts) to save job-opening changes through the same persisted store. */
+export const patchVacancies = (fn: (list: Vacancy[]) => Vacancy[]) => commit({ ...state, vacancies: fn(state.vacancies) });
+
+/** Used by the industry template service (industryTemplateStore.ts) to save through the same persisted store. */
+export const patchIndustries = (fn: (list: Industry[]) => Industry[]) => commit({ ...state, industries: fn(state.industries) });
+export const patchClientProfile = (id: string, fn: (p: NonNullable<Client['profile']>) => NonNullable<Client['profile']>) => commit({ ...state, clients: state.clients.map((c) => (c.id === id ? { ...c, profile: fn(c.profile ?? {}) } : c)) });
+
 const patchLocation = (id: string, patch: (l: ClientLocation) => ClientLocation) =>
   commit({ ...state, locations: state.locations.map((l) => (l.id === id ? patch(l) : l)) });
 
 /** Geo-fencing: validates coordinates, radius and polygon before saving. */
-const saveGeoFence = (id: string, geo: GeoFence): Result => {
+const saveGeoFence = (id: string, geo: GeoFence, role?: AppRole): Result => {
+  if (role && siteRulesAccess(role) !== 'manage') return fail(NO_RULES_ACCESS);
   const lat = Number(geo.lat);
   const long = Number(geo.long);
   if (geo.lat === '' || Number.isNaN(lat) || lat < -90 || lat > 90) return fail('Latitude must be a number between -90 and 90.');
@@ -367,6 +457,131 @@ const saveGeoFence = (id: string, geo: GeoFence): Result => {
     if (bad >= 0) return fail(`Polygon point ${bad + 1} has an invalid latitude or longitude.`);
   }
   patchLocation(id, (l) => ({ ...l, geo }));
+  return ok();
+};
+
+/* ------------------------------------------------------------------ */
+/* Site Rules (UI-11): biometric, shift & holidays, wage zones, pickups  */
+/* ------------------------------------------------------------------ */
+
+const NO_RULES_ACCESS = 'Your role has view-only access to Site Rules.';
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const rulesOf = (l: ClientLocation): SiteRules => l.siteRules ?? DEFAULT_SITE_RULES();
+const patchRules = (id: string, patch: (r: SiteRules) => SiteRules) => patchLocation(id, (l) => ({ ...l, siteRules: patch(rulesOf(l)) }));
+const guardRules = (id: string, role: AppRole): Result<never> | null => {
+  if (siteRulesAccess(role) !== 'manage') return fail(NO_RULES_ACCESS);
+  if (!state.locations.some((l) => l.id === id)) return fail('Location not found.');
+  return null;
+};
+
+const saveBiometric = (id: string, b: BiometricRules, role: AppRole): Result => {
+  const g = guardRules(id, role);
+  if (g) return g;
+  if (b.enabled) {
+    if (b.deviceTypes.length === 0) return fail('Select at least one applicable biometric device type.');
+    if (!b.effectiveFrom || !DATE_RE.test(b.effectiveFrom)) return fail('Enter the effective date for the biometric rules.');
+    if (!Number.isInteger(b.maxFailedAttempts) || b.maxFailedAttempts < 1 || b.maxFailedAttempts > 10) return fail('Failed attempts allowed must be a whole number between 1 and 10.');
+    if (!Number.isInteger(b.duplicatePunchGapMins) || b.duplicatePunchGapMins < 0 || b.duplicatePunchGapMins > 120) return fail('Duplicate punch gap must be between 0 and 120 minutes.');
+    if (b.mode === 'Mandatory' && !b.requireEnrolment) return fail('Mandatory biometric attendance needs enrolment to be required.');
+  }
+  patchRules(id, (r) => ({ ...r, biometric: b }));
+  return ok();
+};
+
+const saveShiftHoliday = (id: string, v: ShiftHolidayRules, role: AppRole): Result => {
+  const g = guardRules(id, role);
+  if (g) return g;
+  const known = new Set(INITIAL_SHIFTS.filter((s) => s.status === 'Active').map((s) => s.id));
+  if (v.shiftIds.some((s) => !known.has(s))) return fail('One of the selected shifts is no longer available.');
+  if (v.shiftIds.length > 0 && !v.defaultShiftId) return fail('Choose the default shift for this site.');
+  if (v.defaultShiftId && !v.shiftIds.includes(v.defaultShiftId)) return fail('The default shift must be one of the assigned shifts.');
+  if (v.weeklyOffPatternId && !INITIAL_WEEKOFF_PATTERNS.some((w) => w.id === v.weeklyOffPatternId)) return fail('Select a valid weekly-off pattern.');
+  if (v.holidayCalendarId && !INITIAL_HOLIDAY_CALENDARS.some((c) => c.id === v.holidayCalendarId)) return fail('Select a valid holiday calendar.');
+  const any = v.shiftIds.length > 0 || v.weeklyOffPatternId || v.holidayCalendarId;
+  if (any && !DATE_RE.test(v.effectiveFrom)) return fail('Enter the effective date for these assignments.');
+  patchRules(id, (r) => ({ ...r, shiftHoliday: v }));
+  return ok();
+};
+
+export type WageZoneInput = Omit<WageZoneEntry, 'id'>;
+
+const validateWageZone = (loc: ClientLocation, w: WageZoneInput, entryId?: string): string | null => {
+  if (!DATE_RE.test(w.effectiveFrom)) return 'Enter the effective-from date.';
+  if (w.effectiveTo && !DATE_RE.test(w.effectiveTo)) return 'Enter a valid effective-to date.';
+  if (w.effectiveTo && w.effectiveTo < w.effectiveFrom) return 'Effective-to cannot be before effective-from.';
+  if (w.referenceRate !== null && (!Number.isFinite(w.referenceRate) || w.referenceRate < 0 || w.referenceRate > 1_000_000)) return 'Reference rate must be between 0 and 10,00,000.';
+  if (w.remarks.length > 300) return 'Remarks must be 300 characters or fewer.';
+  if (w.status === 'Active') {
+    const end = w.effectiveTo || '9999-12-31';
+    const clash = rulesOf(loc).wageZones.find((x) => x.id !== entryId && x.status === 'Active' && x.category === w.category && x.effectiveFrom <= end && (x.effectiveTo || '9999-12-31') >= w.effectiveFrom);
+    if (clash) return `An active ${w.category} entry (${clash.zone}) already covers these dates. Close or deactivate it first.`;
+  }
+  return null;
+};
+
+const saveWageZone = (locationId: string, w: WageZoneInput, role: AppRole, entryId?: string): Result => {
+  const g = guardRules(locationId, role);
+  if (g) return g;
+  const loc = state.locations.find((l) => l.id === locationId)!;
+  const error = validateWageZone(loc, w, entryId);
+  if (error) return fail(error);
+  const clean: WageZoneEntry = { ...w, id: entryId ?? newId('wz'), reference: w.reference.trim(), remarks: w.remarks.trim() };
+  patchRules(locationId, (r) => ({
+    ...r,
+    wageZones: (entryId ? r.wageZones.map((x) => (x.id === entryId ? clean : x)) : [clean, ...r.wageZones]).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)),
+  }));
+  return ok();
+};
+
+const setWageZoneStatus = (locationId: string, entryId: string, status: WageZoneEntry['status'], role: AppRole): Result => {
+  const g = guardRules(locationId, role);
+  if (g) return g;
+  const loc = state.locations.find((l) => l.id === locationId)!;
+  const cur = rulesOf(loc).wageZones.find((x) => x.id === entryId);
+  if (!cur) return fail('Entry not found.');
+  const error = validateWageZone(loc, { ...cur, status }, entryId);
+  if (error) return fail(error);
+  patchRules(locationId, (r) => ({ ...r, wageZones: r.wageZones.map((x) => (x.id === entryId ? { ...x, status } : x)) }));
+  return ok();
+};
+
+const removeWageZone = (locationId: string, entryId: string, role: AppRole): Result => {
+  const g = guardRules(locationId, role);
+  if (g) return g;
+  patchRules(locationId, (r) => ({ ...r, wageZones: r.wageZones.filter((x) => x.id !== entryId) }));
+  return ok();
+};
+
+export type PickupInput = Omit<PickupPoint, 'id'>;
+
+const savePickup = (locationId: string, p: PickupInput, role: AppRole, pickupId?: string): Result => {
+  const g = guardRules(locationId, role);
+  if (g) return g;
+  const loc = state.locations.find((l) => l.id === locationId)!;
+  if (!p.name.trim()) return fail('Pickup point name is required.');
+  if (p.name.trim().length > 60) return fail('Name must be 60 characters or fewer.');
+  if (rulesOf(loc).pickupPoints.some((x) => x.id !== pickupId && same(x.name, p.name))) return fail('This site already has a pickup point with this name.');
+  if (!p.address.trim()) return fail('Address is required.');
+  const lat = Number(p.lat);
+  const long = Number(p.long);
+  if (p.lat.trim() === '' || Number.isNaN(lat) || lat < -90 || lat > 90) return fail('Latitude must be a number between -90 and 90.');
+  if (p.long.trim() === '' || Number.isNaN(long) || long < -180 || long > 180) return fail('Longitude must be a number between -180 and 180.');
+  const clean: PickupPoint = { ...p, id: pickupId ?? newId('pp'), name: p.name.trim(), address: p.address.trim(), landmark: p.landmark.trim(), lat: lat.toFixed(6), long: long.toFixed(6) };
+  patchRules(locationId, (r) => ({ ...r, pickupPoints: pickupId ? r.pickupPoints.map((x) => (x.id === pickupId ? clean : x)) : [...r.pickupPoints, clean] }));
+  return ok();
+};
+
+const setPickupStatus = (locationId: string, pickupId: string, status: PickupPoint['status'], role: AppRole): Result => {
+  const g = guardRules(locationId, role);
+  if (g) return g;
+  patchRules(locationId, (r) => ({ ...r, pickupPoints: r.pickupPoints.map((x) => (x.id === pickupId ? { ...x, status } : x)) }));
+  return ok();
+};
+
+const removePickup = (locationId: string, pickupId: string, role: AppRole): Result => {
+  const g = guardRules(locationId, role);
+  if (g) return g;
+  patchRules(locationId, (r) => ({ ...r, pickupPoints: r.pickupPoints.filter((x) => x.id !== pickupId) }));
   return ok();
 };
 
@@ -493,6 +708,9 @@ const importLocations = (fileName: string, rows: string[][], uploadedBy = 'Anany
       announcements: [],
       holidays: [],
       attendance: { ...DEFAULT_ATTENDANCE },
+      ...siteExtras(input),
+      esic: DEFAULT_ESIC(input.city),
+      siteRules: DEFAULT_SITE_RULES(),
     });
   });
 
@@ -565,10 +783,17 @@ const validateSpoc = (input: SpocInput, id?: string): string | null => {
   if (!PHONE_RE.test(input.phone.trim())) return 'Enter a valid 10-digit mobile number.';
   if (input.altPhone.trim() && !PHONE_RE.test(input.altPhone.trim())) return 'Alternate contact must be a valid 10-digit mobile number.';
   if (!input.designation.trim()) return 'Designation is required.';
+  if (!input.department || !CONTACT_DEPARTMENTS.includes(input.department)) return 'Select the department.';
+  if (input.altPhone.trim() && input.altPhone.trim() === input.phone.trim()) return 'Alternate contact must differ from the contact number.';
   return null;
 };
 
-const addSpoc = (input: SpocInput): Result<Spoc> => {
+const NO_SPOC_ACCESS = 'Your role has view-only access to SPOC Manage.';
+const spocBlocked = (role?: AppRole) => (role && siteRulesAccess(role) !== 'manage' ? NO_SPOC_ACCESS : null);
+
+const addSpoc = (input: SpocInput, role?: AppRole): Result<Spoc> => {
+  const denied = spocBlocked(role);
+  if (denied) return fail(denied);
   const error = validateSpoc(input);
   if (error) return fail(error);
   const item: Spoc = { ...input, id: newId('spoc'), name: input.name.trim(), email: input.email.trim(), phone: input.phone.trim(), altPhone: input.altPhone.trim(), designation: input.designation.trim(), createdOn: todayIso() };
@@ -576,9 +801,17 @@ const addSpoc = (input: SpocInput): Result<Spoc> => {
   return ok(item);
 };
 
-const updateSpoc = (id: string, input: SpocInput): Result => {
+/** True when the rule's responsible contact still fits the rule's client and location. */
+const spocFitsRule = (spoc: Pick<Spoc, 'clientId' | 'locationId'>, rule: Pick<EscalationRule, 'clientId' | 'locationId'>) =>
+  spoc.clientId === rule.clientId && (rule.locationId === '' || spoc.locationId === '' || spoc.locationId === rule.locationId);
+
+const updateSpoc = (id: string, input: SpocInput, role?: AppRole): Result => {
+  const denied = spocBlocked(role);
+  if (denied) return fail(denied);
   const error = validateSpoc(input, id);
   if (error) return fail(error);
+  const broken = state.escalations.find((r) => r.spocId === id && !spocFitsRule(input, r));
+  if (broken) return fail('This contact is the responsible person in an escalation rule for a different client or location. Change that rule first.');
   commit({
     ...state,
     spocs: state.spocs.map((s) => (s.id === id ? { ...s, ...input, name: input.name.trim(), email: input.email.trim(), phone: input.phone.trim(), altPhone: input.altPhone.trim(), designation: input.designation.trim() } : s)),
@@ -586,8 +819,77 @@ const updateSpoc = (id: string, input: SpocInput): Result => {
   return ok();
 };
 
-const setSpocStatus = (id: string, status: MasterStatus): Result => {
+const setSpocStatus = (id: string, status: MasterStatus, role?: AppRole): Result => {
+  const denied = spocBlocked(role);
+  if (denied) return fail(denied);
   commit({ ...state, spocs: state.spocs.map((s) => (s.id === id ? { ...s, status } : s)) });
+  return ok();
+};
+
+/* ------------------------------------------------------------------ */
+/* Escalation matrix (UI-12)                                            */
+/* ------------------------------------------------------------------ */
+
+export type EscalationInput = Omit<EscalationRule, 'id' | 'createdOn'>;
+export const MIN_SLA_MINS = 5;
+export const MAX_SLA_MINS = 30 * 24 * 60;
+const LEVEL_NO = { L1: 1, L2: 2, L3: 3 } as const;
+
+const validateEscalation = (input: EscalationInput, id?: string): string | null => {
+  if (!input.clientId) return 'Select a client.';
+  if (!state.clients.some((c) => c.id === input.clientId)) return 'Client not found.';
+  if (input.locationId) {
+    const loc = state.locations.find((l) => l.id === input.locationId);
+    if (!loc || loc.clientId !== input.clientId) return 'The selected location does not belong to this client.';
+  }
+  if (!input.trigger) return 'Select the escalation trigger.';
+  if (!input.level) return 'Select the escalation level.';
+  const spoc = state.spocs.find((x) => x.id === input.spocId);
+  if (!spoc) return 'Select the responsible contact.';
+  if (!spocFitsRule(spoc, input)) return 'The responsible contact must belong to this client and cover this location.';
+  if (input.status === 'Active' && spoc.status !== 'Active') return 'The responsible contact is inactive. Choose an active contact or activate this one first.';
+  if (!input.priority) return 'Select the priority.';
+  if (!Number.isInteger(input.responseSlaMins) || input.responseSlaMins < MIN_SLA_MINS || input.responseSlaMins > MAX_SLA_MINS) return 'Response SLA must be a whole number of minutes between 5 minutes and 30 days.';
+  if (input.notes.length > 300) return 'Notes must be 300 characters or fewer.';
+  const chain = state.escalations.filter((r) => r.id !== id && r.clientId === input.clientId && r.locationId === input.locationId && r.trigger === input.trigger);
+  if (chain.some((r) => r.level === input.level)) return `This chain already has an ${input.level} rule for "${input.trigger}". Edit that rule instead.`;
+  if (chain.some((r) => r.spocId === input.spocId)) return 'The same contact cannot appear twice in one escalation chain. Pick a different person for this level.';
+  const lower = chain.find((r) => LEVEL_NO[r.level] < LEVEL_NO[input.level] && r.responseSlaMins > input.responseSlaMins);
+  if (lower) return `${input.level} must allow at least as much time as ${lower.level} (${lower.responseSlaMins} min). Raise this SLA or lower the ${lower.level} SLA.`;
+  const higher = chain.find((r) => LEVEL_NO[r.level] > LEVEL_NO[input.level] && r.responseSlaMins < input.responseSlaMins);
+  if (higher) return `${higher.level} allows only ${higher.responseSlaMins} min, less than this ${input.level} SLA. Lower this SLA or raise ${higher.level}.`;
+  return null;
+};
+
+const saveEscalation = (input: EscalationInput, role: AppRole, id?: string): Result<EscalationRule> => {
+  if (siteRulesAccess(role) !== 'manage') return fail('Your role has view-only access to the escalation matrix.');
+  const error = validateEscalation(input, id);
+  if (error) return fail(error);
+  const base = { ...input, notes: input.notes.trim() };
+  if (id) {
+    if (!state.escalations.some((r) => r.id === id)) return fail('Rule not found.');
+    let saved!: EscalationRule;
+    commit({ ...state, escalations: state.escalations.map((r) => (r.id === id ? (saved = { ...r, ...base }) : r)) });
+    return ok(saved);
+  }
+  const item: EscalationRule = { ...base, id: newId('esc'), createdOn: todayIso() };
+  commit({ ...state, escalations: [item, ...state.escalations] });
+  return ok(item);
+};
+
+const setEscalationStatus = (id: string, status: MasterStatus, role: AppRole): Result => {
+  if (siteRulesAccess(role) !== 'manage') return fail('Your role has view-only access to the escalation matrix.');
+  const cur = state.escalations.find((r) => r.id === id);
+  if (!cur) return fail('Rule not found.');
+  const error = validateEscalation({ ...cur, status }, id);
+  if (error) return fail(error);
+  commit({ ...state, escalations: state.escalations.map((r) => (r.id === id ? { ...r, status } : r)) });
+  return ok();
+};
+
+const removeEscalation = (id: string, role: AppRole): Result => {
+  if (siteRulesAccess(role) !== 'manage') return fail('Your role has view-only access to the escalation matrix.');
+  commit({ ...state, escalations: state.escalations.filter((r) => r.id !== id) });
   return ok();
 };
 
@@ -612,6 +914,15 @@ export const clientService = {
   updateLocation,
   setLocationStatus,
   saveGeoFence,
+  saveEsicCheck,
+  saveBiometric,
+  saveShiftHoliday,
+  saveWageZone,
+  setWageZoneStatus,
+  removeWageZone,
+  savePickup,
+  setPickupStatus,
+  removePickup,
   saveAnnouncement,
   removeAnnouncement,
   saveHoliday,
@@ -625,6 +936,9 @@ export const clientService = {
   addSpoc,
   updateSpoc,
   setSpocStatus,
+  saveEscalation,
+  setEscalationStatus,
+  removeEscalation,
   resetDemoData,
 };
 

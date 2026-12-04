@@ -9,7 +9,9 @@ import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import { downloadBlob } from '../../utils/download';
 import { readSpreadsheet, writeXlsx } from '../../utils/spreadsheet';
-import { LOCATION_TYPES, STATE_CITIES, type ClientLocation, type LocationImportJob, type LocationStatus } from '../../data/mockClientData';
+import { ESIC_APPLICABILITY, LOCATION_TYPES, STATE_CITIES, WORK_MODES, type ClientLocation, type EsicApplicability, type LocationImportJob, type LocationStatus, type WorkMode } from '../../data/mockClientData';
+import { useLegalData } from '../legal/legalStore';
+import { resolveLegalEntity } from './locationSite';
 import { clientName, clientService, LOCATION_IMPORT_HEADERS, useClientData, useClientFocus } from './clientStore';
 import {
   ActionBtn,
@@ -47,10 +49,19 @@ const LocationDialog: React.FC<{ location: ClientLocation | null; presetClient?:
     district: location?.district ?? '',
     info: location?.info ?? '',
     status: (location?.status ?? 'Active') as LocationStatus,
+    siteCode: location?.siteCode ?? '',
+    legalEntityId: location?.legalEntityId ?? '',
+    workMode: (location?.workMode ?? 'On-site') as WorkMode,
+    pincode: location?.pincode ?? '',
+    effectiveDate: location?.effectiveDate ?? '',
+    remarks: location?.remarks ?? '',
+    esicApplicability: (location?.esic?.applicability ?? 'Requires Verification') as EsicApplicability,
   });
+  const legal = useLegalData();
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((cur) => ({ ...cur, [k]: v }));
   const clients = data.clients.filter((c) => c.status === 'Active' || c.id === location?.clientId);
+  const clientEntity = data.clients.find((c) => c.id === f.clientId)?.legalEntity ?? '';
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,7 +108,7 @@ const LocationDialog: React.FC<{ location: ClientLocation | null; presetClient?:
           <Field label="Location code" required hint="Numeric, unique within the client">
             <input className="cc-input" inputMode="numeric" value={f.code} onChange={(e) => set('code', e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="e.g. 400001" />
           </Field>
-          <Field label="Location type">
+          <Field label="Site / plant / branch type">
             <SelectMenu className="cc-input" value={f.type} onChange={(e) => set('type', e.target.value)}>
               {LOCATION_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -151,6 +162,56 @@ const LocationDialog: React.FC<{ location: ClientLocation | null; presetClient?:
           </Field>
           <Field label="Additional info">
             <input className="cc-input" value={f.info} onChange={(e) => set('info', e.target.value)} maxLength={120} />
+          </Field>
+          <Field label="PIN code" hint="6 digits">
+            <input
+              className="cc-input"
+              inputMode="numeric"
+              value={f.pincode}
+              onChange={(e) => {
+                set('pincode', e.target.value.replace(/\D/g, '').slice(0, 6));
+              }}
+              placeholder="e.g. 400076"
+            />
+          </Field>
+          <Field label="Site code" hint="Optional, unique within the client">
+            <input className="cc-input uppercase" value={f.siteCode} onChange={(e) => set('siteCode', e.target.value.replace(/[^A-Za-z0-9-]/g, '').slice(0, 16))} placeholder="e.g. MUM-01" />
+          </Field>
+          <Field label="Linked legal entity" hint="Leave blank to use the client's legal entity">
+            <SelectMenu className="cc-input" value={f.legalEntityId} onChange={(e) => set('legalEntityId', e.target.value)}>
+              <option value="">{clientEntity ? `Client default (${clientEntity})` : 'Client default'}</option>
+              {legal.entities
+                .filter((e) => e.status === 'Active' || e.id === location?.legalEntityId)
+                .map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+            </SelectMenu>
+          </Field>
+          <Field label="Work mode">
+            <SelectMenu className="cc-input" value={f.workMode} onChange={(e) => set('workMode', e.target.value as WorkMode)}>
+              {WORK_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </SelectMenu>
+          </Field>
+          <Field label="ESIC area applicability" hint="Demo mapping unless verified in the ESIC Area Check tab">
+            <SelectMenu className="cc-input" value={f.esicApplicability} onChange={(e) => set('esicApplicability', e.target.value as EsicApplicability)}>
+              {ESIC_APPLICABILITY.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </SelectMenu>
+          </Field>
+          <Field label="Effective date">
+            <input className="cc-input" type="date" value={f.effectiveDate} onChange={(e) => set('effectiveDate', e.target.value)} />
+          </Field>
+          <Field label="Remarks" className="col-span-2" hint={`${f.remarks.length}/300`}>
+            <textarea className="cc-input !h-16 !py-2 resize-none" value={f.remarks} onChange={(e) => set('remarks', e.target.value.slice(0, 300))} />
           </Field>
         </div>
       </form>
@@ -315,6 +376,9 @@ export const LocationsPage: React.FC = () => {
   const [client, setClient] = useState(focusClient || 'all');
   const [stateFilter, setStateFilter] = useState('all');
   const [status, setStatus] = useState('all');
+  const [workMode, setWorkMode] = useState('all');
+  const [esicFilter, setEsicFilter] = useState('all');
+  const legal = useLegalData();
   const [editing, setEditing] = useState<ClientLocation | 'new' | null>(null);
   const [panel, setPanel] = useState<{ id: string; tab: LocationTab } | null>(null);
   const [importing, setImporting] = useState(false);
@@ -328,11 +392,13 @@ export const LocationsPage: React.FC = () => {
         (client === 'all' || l.clientId === client) &&
         (stateFilter === 'all' || l.state === stateFilter) &&
         (status === 'all' || l.status === status) &&
-        (!q || [l.name, l.code, l.city, l.state, l.address1, clientName(data, l.clientId)].some((x) => x.toLowerCase().includes(q)))
+        (workMode === 'all' || (l.workMode ?? 'On-site') === workMode) &&
+        (esicFilter === 'all' || l.esic?.applicability === esicFilter) &&
+        (!q || [l.name, l.code, l.siteCode ?? '', l.pincode ?? '', l.city, l.state, l.address1, clientName(data, l.clientId)].some((x) => x.toLowerCase().includes(q)))
     );
-  }, [data, search, client, stateFilter, status]);
+  }, [data, search, client, stateFilter, status, workMode, esicFilter]);
 
-  const { page, setPage, totalPages, pageItems } = usePaging(rows, `${search}|${client}|${stateFilter}|${status}`);
+  const { page, setPage, totalPages, pageItems } = usePaging(rows, `${search}|${client}|${stateFilter}|${status}|${workMode}|${esicFilter}`);
 
   const changeStatus = (l: ClientLocation, next: LocationStatus) => {
     if (next === l.status) return;
@@ -357,8 +423,26 @@ export const LocationsPage: React.FC = () => {
               onClick={() =>
                 exportRowsCsv(
                   'client-locations.csv',
-                  ['Client', 'Location', 'Code', 'Type', 'State', 'City', 'Address', 'Status'],
-                  rows.map((l) => [clientName(data, l.clientId), l.name, l.code, l.type, l.state, l.city, [l.address1, l.address2].filter(Boolean).join(', '), l.status])
+                  ['Client', 'Location', 'Code', 'Type', 'State', 'City', 'Address', 'Status', 'Site Code', 'Legal Entity', 'Work Mode', 'PIN Code', 'ESIC Applicability', 'ESIC Verification', 'ESIC Source', 'Effective Date', 'Remarks'],
+                  rows.map((l) => [
+                    clientName(data, l.clientId),
+                    l.name,
+                    l.code,
+                    l.type,
+                    l.state,
+                    l.city,
+                    [l.address1, l.address2].filter(Boolean).join(', '),
+                    l.status,
+                    l.siteCode ?? '',
+                    resolveLegalEntity(legal, data.clients.find((c) => c.id === l.clientId), l).entity?.name ?? '',
+                    l.workMode ?? 'On-site',
+                    l.pincode ?? '',
+                    l.esic?.applicability ?? '',
+                    l.esic?.verification ?? '',
+                    l.esic?.source ?? '',
+                    l.effectiveDate ?? '',
+                    l.remarks ?? '',
+                  ])
                 )
               }
             >
@@ -383,7 +467,7 @@ export const LocationsPage: React.FC = () => {
 
         <SectionCard title="Locations" subtitle="Open a location to manage its geo-fence, announcements, holidays and attendance rules">
           <FilterBar>
-            <SearchBox value={search} onChange={setSearch} placeholder="Search location, code, city or client" />
+            <SearchBox value={search} onChange={setSearch} placeholder="Search location, code, PIN, city or client" />
             <SelectMenu aria-label="Filter by client" className="cc-input" value={client} onChange={(e) => setClient(e.target.value)}>
               <option value="all">All clients</option>
               {data.clients.map((c) => (
@@ -405,6 +489,22 @@ export const LocationsPage: React.FC = () => {
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
               <option value="Dead">Dead</option>
+            </SelectMenu>
+            <SelectMenu aria-label="Filter by work mode" className="cc-input" value={workMode} onChange={(e) => setWorkMode(e.target.value)}>
+              <option value="all">All work modes</option>
+              {WORK_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </SelectMenu>
+            <SelectMenu aria-label="Filter by ESIC applicability" className="cc-input" value={esicFilter} onChange={(e) => setEsicFilter(e.target.value)}>
+              <option value="all">All ESIC areas</option>
+              {ESIC_APPLICABILITY.map((a) => (
+                <option key={a} value={a}>
+                  ESIC: {a}
+                </option>
+              ))}
             </SelectMenu>
           </FilterBar>
 
@@ -430,6 +530,7 @@ export const LocationsPage: React.FC = () => {
                       <p className="cc-title font-semibold">{l.name}</p>
                       <p className="cc-muted text-[11px]">
                         {l.type} · Code {l.code}
+                        {l.siteCode ? ` · ${l.siteCode}` : ''} · {l.workMode ?? 'On-site'}
                       </p>
                     </td>
                     <td>{l.state}</td>

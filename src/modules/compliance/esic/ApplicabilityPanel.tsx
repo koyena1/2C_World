@@ -16,6 +16,7 @@ import {
   checkEsicApplicability,
   type EsicClientRule,
 } from '../../../data/mockEsicData';
+import { useEsicRulesState } from '../complianceRuleStore';
 import { Dialog, Field, ViewOnlyNote, fmtDate, fmtInr } from './ui';
 
 const toggleIn = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
@@ -119,7 +120,8 @@ export const ApplicabilityPanel: React.FC<Props> = ({ notify }) => {
   const access = useFeatureAccess('esic-validation');
   const { role, actor } = useRole();
   const canEdit = access === 'manage' && role === 'admin';
-  const [rules, setRules] = useState<EsicClientRule[]>(INITIAL_ESIC_RULES);
+  // ESIC rules are shared with job openings (Vacancy Manage), which use them for the live ESIC check.
+  const [rules, setRules] = useEsicRulesState();
   const [editing, setEditing] = useState<EsicClientRule | null>(null);
 
   const [client, setClient] = useState(INITIAL_ESIC_RULES[0].client);

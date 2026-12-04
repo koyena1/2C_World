@@ -21,6 +21,7 @@ export const VIEW_PATHS: Record<string, string> = {
   attendance: '/attendance',
   holidays: '/holiday-masters',
   'contract-exit': '/contract-exit',
+  'assets-insurance': '/assets-insurance',
   compliance: '/compliance',
   payroll: '/payroll',
   lms: '/lms',

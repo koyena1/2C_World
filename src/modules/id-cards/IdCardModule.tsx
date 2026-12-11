@@ -40,6 +40,7 @@ import { EditCandidateDialog, Field, Modal } from '../directory/CandidateActionD
 import { issueCards, recordUse, REISSUE_REASONS, useIdCardRecords, type IdCardRecord } from './idCardStore';
 import { a4SheetsPdf, cardsPdf, cardsZip, downloadBlob, fileStem, printCards, renderMany, SHEET_PER_PAGE, type ExportCard } from './idCardExport';
 import { IdCardImportPanel } from './IdCardImportPanel';
+import { IdCardTemplatesPanel } from '../workspace/TemplateSetupPanels';
 import { drawCardBack, drawCardFront, employeeIdOf, fileToPhotoDataUrl, fullName, idCardIssues, loadPhoto, renderCard } from './idCardRender';
 
 interface IdCardModuleProps {
@@ -47,7 +48,7 @@ interface IdCardModuleProps {
   onCandidateUpdate: (candidate: Candidate) => void;
 }
 
-type Tab = 'generate' | 'history';
+type Tab = 'generate' | 'history' | 'templates';
 type CardFilter = 'all' | 'not-generated' | 'issued' | 'attention';
 
 const PAGE_SIZE = 10;
@@ -626,10 +627,11 @@ export const IdCardModule: React.FC<IdCardModuleProps> = ({ candidates, onCandid
           tabs={[
             { value: 'generate', label: 'Generate Cards', count: filtered.length },
             { value: 'history', label: 'ID Card History', count: records.length },
+            { value: 'templates', label: 'Card Templates' },
           ]}
         />
 
-        {tab === 'generate' ? (
+        {tab === 'templates' ? <IdCardTemplatesPanel /> : tab === 'generate' ? (
           <>
           <IdCardImportPanel candidates={candidates} canManage={canManage} onCandidateUpdate={onCandidateUpdate} notify={showToast} onViewHistory={() => setTab('history')} />
           <SectionCard title="Select candidates" subtitle="Search, filter and select the candidates to generate ID cards for">

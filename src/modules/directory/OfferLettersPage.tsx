@@ -7,6 +7,7 @@ import { PageBody } from '../../components/page/PageBody';
 import { FileText } from 'lucide-react';
 import { LetterBuilderPanel } from './LetterBuilderPanel';
 import { LetterApprovalsPanel } from './LetterApprovalsPanel';
+import { LetterSetupPanel } from '../workspace/TemplateSetupPanels';
 
 interface OfferLettersPageProps {
   candidates: Candidate[];
@@ -17,6 +18,7 @@ const TABS = [
   { value: 'letters', label: 'Letters' },
   { value: 'templates', label: 'Templates & Variables' },
   { value: 'approvals', label: 'Letter Approvals' },
+  { value: 'setup', label: 'Letter Setup' },
 ];
 
 /** Stand-alone "Offer Letters" page (opened from the sidebar menu). The Letters tab is the original screen. */
@@ -44,6 +46,12 @@ export const OfferLettersPage: React.FC<OfferLettersPageProps> = ({ candidates, 
         <>
           <PageHeader icon={FileText} title="Letter Templates & Variables" subtitle="Edit letter templates and the merge fields they can use" />
           <PageBody><LetterBuilderPanel /></PageBody>
+        </>
+      )}
+      {tab === 'setup' && (
+        <>
+          <PageHeader icon={FileText} title="Letter Setup" subtitle="Map each letter to its client, signature rule and the email, WhatsApp and SMS sent with it" />
+          <PageBody><LetterSetupPanel /></PageBody>
         </>
       )}
       {tab === 'approvals' && (

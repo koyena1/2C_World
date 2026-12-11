@@ -4,6 +4,19 @@
  * and styles/sidebar.css).
  */
 import {
+  BarChart3,
+  BellRing,
+  Calculator,
+  FileCheck2,
+  FileStack,
+  Settings2,
+  Bell,
+  BookOpen,
+  ClipboardList,
+  FileInput,
+  Handshake,
+  Network,
+  Receipt,
   Boxes,
   Briefcase,
   Building2,
@@ -68,6 +81,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         icon: LayoutDashboard,
         activeViews: ['dashboard', 'overview'],
       },
+      { id: 'cand-dashboards', label: 'Candidate Dashboards', viewId: 'cand-dashboards', icon: BarChart3 },
     ],
   },
   {
@@ -88,6 +102,12 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         viewId: 'offer-letters',
         icon: FileText,
         notify: 'pendingOffers',
+      },
+      {
+        id: 'hierarchy',
+        label: 'Candidate Hierarchy',
+        viewId: 'hierarchy',
+        icon: Network,
       },
       {
         id: 'invite',
@@ -126,6 +146,27 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
       { id: 'client-vacancies', label: 'Vacancy Manage', viewId: 'client-vacancies', icon: Briefcase },
       { id: 'client-spocs', label: 'SPOC Manage', viewId: 'client-spocs', icon: UserRound },
       { id: 'client-industries', label: 'Clients Industry', viewId: 'client-industries', icon: Factory },
+    ],
+  },
+  {
+    id: 'workspace',
+    title: 'Workspace & Setup',
+    icon: Settings,
+    items: [
+      { id: 'org-structure', label: 'Organization Structure', viewId: 'org-structure', icon: Network },
+      { id: 'tasks', label: 'Task Allocation', viewId: 'tasks', icon: ClipboardList },
+      { id: 'payslips', label: 'Payslips', viewId: 'payslips', icon: Receipt },
+      { id: 'form-builder', label: 'Form Builder', viewId: 'form-builder', icon: FileInput },
+      { id: 'notifications', label: 'Email, SMS & WhatsApp', viewId: 'notifications', icon: Bell },
+      { id: 'articles', label: 'Articles', viewId: 'articles', icon: BookOpen },
+      { id: 'partners', label: 'Partner', viewId: 'partners', icon: Handshake },
+      { id: 'approvals', label: 'Leave & Comp-Off', viewId: 'approvals', icon: CalendarCheck },
+      { id: 'doc-requests', label: 'Document Request', viewId: 'doc-requests', icon: FileStack },
+      { id: 'doc-processing', label: 'Document Processing', viewId: 'doc-processing', icon: FileCheck2 },
+      { id: 'reports', label: 'Onboarding Reports', viewId: 'reports', icon: BarChart3 },
+      { id: 'salary-annexure', label: 'Salary Annexure', viewId: 'salary-annexure', icon: Calculator },
+      { id: 'alerts', label: 'Alerts Manager', viewId: 'alerts', icon: BellRing },
+      { id: 'general-settings', label: 'General Settings', viewId: 'general-settings', icon: Settings2 },
     ],
   },
   {

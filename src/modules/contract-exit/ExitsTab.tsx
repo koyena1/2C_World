@@ -20,6 +20,7 @@ import { LwdBulkDialog } from './exits/LwdBulkDialog';
 import { ExitCaseDrawer } from './exits/ExitCaseDrawer';
 import { RedeploymentTab } from './exits/RedeploymentTab';
 import { RejoiningTab } from './exits/RejoiningTab';
+import { RejoinRequestsTab } from './exits/RejoinRequestsTab';
 import { ExitRulesTab } from './exits/ExitRulesTab';
 import { approvalsDone, clearanceRows, hasWorkflow, useExitWorkflow, workOf } from './exits/exitWorkflow';
 
@@ -243,11 +244,12 @@ const ExitCasesView: React.FC<{ candidates: Candidate[]; onNavigate?: (view: str
   );
 };
 
-type ExitSub = 'cases' | 'redeployment' | 'rejoining' | 'rules';
+type ExitSub = 'cases' | 'redeployment' | 'rejoining' | 'rejoin-requests' | 'rules';
 const SUBS: { value: ExitSub; label: string }[] = [
   { value: 'cases', label: 'Exit cases' },
   { value: 'redeployment', label: 'Redeployment & transfer' },
   { value: 'rejoining', label: 'Rejoining eligibility' },
+  { value: 'rejoin-requests', label: 'Rejoin requests' },
   { value: 'rules', label: 'Exit rules' },
 ];
 
@@ -260,6 +262,7 @@ export const ExitsTab: React.FC<{ candidates: Candidate[]; onNavigate?: (view: s
       {sub === 'cases' && <ExitCasesView candidates={candidates} onNavigate={onNavigate} />}
       {sub === 'redeployment' && <RedeploymentTab candidates={candidates} />}
       {sub === 'rejoining' && <RejoiningTab />}
+      {sub === 'rejoin-requests' && <RejoinRequestsTab />}
       {sub === 'rules' && <ExitRulesTab />}
     </div>
   );

@@ -24,7 +24,7 @@ interface ProfileModalProps {
   onSave?: (values: ProfileFormValues) => void;
 }
 
-type FieldErrors = Partial<Record<keyof ProfileFormValues, string>>;
+type FieldErrors = Partial<Record<keyof ProfileFormValues | 'password' | 'repeat', string>>;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -74,6 +74,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, user, onClose,
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<ProfileFormValues>({ name: '', email: '' });
   const [errors, setErrors] = useState<FieldErrors>({});
+  // Optional password change (Dev's profile page: Password + Repeat Password). Leave both empty to keep the current one.
+  const [pw, setPw] = useState({ password: '', repeat: '' });
 
   // Always start from view mode when the dialog opens.
   useEffect(() => {
@@ -104,6 +106,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, user, onClose,
 
   const startEditing = () => {
     setDraft({ name: user.name, email: user.email ?? '' });
+    setPw({ password: '', repeat: '' });
     setErrors({});
     setEditing(true);
   };
@@ -111,6 +114,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, user, onClose,
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const found = validate(draft);
+    if (pw.password || pw.repeat) {
+      if (pw.password.length < 8) found.password = 'Use at least 8 characters.';
+      else if (pw.password !== pw.repeat) found.repeat = 'Passwords do not match.';
+    }
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     onSave?.({ name: draft.name.trim(), email: draft.email.trim() });
@@ -158,7 +165,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, user, onClose,
                 type="button"
                 onClick={startEditing}
                 aria-label="Edit profile"
-                title="Edit name and email"
+                title="Edit name, email and password"
                 className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold text-sky-700 bg-sky-50 border-sky-200 hover:bg-sky-100 dark:text-sky-300 dark:bg-sky-950/60 dark:border-sky-800 dark:hover:bg-sky-900/60 focus-visible:outline-2 focus-visible:outline-sky-500"
               >
                 <Pencil className="w-3 h-3" />
@@ -211,6 +218,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, user, onClose,
                   <span className="font-mono text-xs">{user.email}</span>
                 )}
               </Row>
+            )}
+
+            {editing && (
+              <>
+                <Row icon={<Lock className="w-4 h-4" />} label="Password" htmlFor="profile-password">
+                  <input id="profile-password" type="password" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} autoComplete="new-password" placeholder="Leave blank to keep" aria-invalid={Boolean(errors.password)} className={inputClass(Boolean(errors.password))} />
+                  {errors.password && <span className="mt-1 text-[11px] font-medium text-rose-500 text-left w-full">{errors.password}</span>}
+                </Row>
+                <Row icon={<Lock className="w-4 h-4" />} label="Repeat" htmlFor="profile-repeat">
+                  <input id="profile-repeat" type="password" value={pw.repeat} onChange={(e) => setPw({ ...pw, repeat: e.target.value })} autoComplete="new-password" placeholder="Repeat password" aria-invalid={Boolean(errors.repeat)} className={inputClass(Boolean(errors.repeat))} />
+                  {errors.repeat && <span className="mt-1 text-[11px] font-medium text-rose-500 text-left w-full">{errors.repeat}</span>}
+                </Row>
+              </>
             )}
 
             <Row icon={<ShieldCheck className="w-4 h-4" />} label="Role">

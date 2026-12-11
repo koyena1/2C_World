@@ -11,6 +11,7 @@ import {
   Building2,
   FileSpreadsheet,
   Info,
+  ShieldCheck,
   Layers,
   Workflow,
   History,
@@ -45,6 +46,7 @@ const CATEGORY_STYLE: Record<string, { icon: LucideIcon; tone: Tone }> = {
   'Attendance & Workforce': { icon: CalendarClock, tone: 'good' },
   'Payroll & Compensation': { icon: Coins, tone: 'warn' },
   'Client Setup': { icon: Building2, tone: 'teal' },
+  'Statutory & Data Updates': { icon: ShieldCheck, tone: 'bad' },
 };
 const DEFAULT_STYLE: { icon: LucideIcon; tone: Tone } = { icon: FileSpreadsheet, tone: 'muted' };
 const styleOf = (name: string) => CATEGORY_STYLE[name] ?? DEFAULT_STYLE;

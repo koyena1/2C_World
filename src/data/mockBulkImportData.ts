@@ -1,3 +1,5 @@
+import { STATUTORY_IMPORT_TYPES } from './mockStatutoryUpdateImports';
+
 export interface TemplateColumn {
   name: string;
   key: string;
@@ -32,7 +34,7 @@ export interface ImportTypeDefinition {
   id: string;
   name: string;
   shortName: string;
-  category: 'Candidate Lifecycle' | 'Master Data' | 'Attendance & Workforce' | 'Payroll & Compensation' | 'Client Setup';
+  category: 'Candidate Lifecycle' | 'Master Data' | 'Attendance & Workforce' | 'Payroll & Compensation' | 'Client Setup' | 'Statutory & Data Updates';
   description: string;
   badge: string;
   iconName: string;
@@ -106,10 +108,18 @@ export const IMPORT_CATEGORIES = [
     iconName: 'Building2',
     colorTheme: 'purple',
     types: ['client-location-import', 'branch-mapping-import']
+  },
+  {
+    id: 'statutory-updates',
+    name: 'Statutory & Data Updates',
+    description: 'Update existing candidates in bulk: UAN, ESIC, CTC, status and last working date, end of contract, client code and PF amount.',
+    iconName: 'ShieldCheck',
+    colorTheme: 'rose',
+    types: ['uan-bulk-update', 'esic-bulk-update', 'ctc-bulk-update', 'status-lwd-bulk-update', 'end-of-contract-bulk-update', 'client-code-bulk-update', 'pf-amount-bulk-update']
   }
 ];
 
-export const ALL_IMPORT_TYPES: ImportTypeDefinition[] = [
+const BASE_IMPORT_TYPES: ImportTypeDefinition[] = [
   // --------------------------------------------------------------------------
   // 1. Candidate Lifecycle
   // --------------------------------------------------------------------------
@@ -1170,6 +1180,8 @@ export const ALL_IMPORT_TYPES: ImportTypeDefinition[] = [
     defaultWarningCount: 0
   }
 ];
+
+export const ALL_IMPORT_TYPES: ImportTypeDefinition[] = [...BASE_IMPORT_TYPES, ...STATUTORY_IMPORT_TYPES];
 
 export const INITIAL_IMPORT_LOGS: ExtendedImportLog[] = [
   {

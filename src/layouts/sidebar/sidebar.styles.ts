@@ -7,7 +7,7 @@ export const sidebarStyles = {
   /* ---- Shell ---- */
   root:
     'app-sidebar relative z-20 hidden lg:flex flex-col shrink-0 sticky top-0 self-start ' +
-    'h-screen border-r border-[color:var(--sidebar-border)] text-[color:var(--sidebar-fg)]',
+    'h-screen overflow-hidden border-r border-[color:var(--sidebar-border)] text-[color:var(--sidebar-fg)]',
   /** Same sidebar rendered inside the mobile drawer (below md). */
   rootMobile:
     'app-sidebar relative flex flex-col h-full max-w-[85vw] border-r border-[color:var(--sidebar-border)] text-[color:var(--sidebar-fg)]',

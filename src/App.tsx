@@ -19,6 +19,21 @@ import { HolidayMastersModule } from './modules/holidays/HolidayMastersModule';
 import { ClientsModule, isClientView } from './modules/clients/ClientsModule';
 import { ContractsModule } from './modules/contracts/ContractsModule';
 import { LegalModule } from './modules/legal/LegalModule';
+import { HierarchyPage } from './modules/workspace/HierarchyPage';
+import { OrgStructurePage } from './modules/workspace/OrgStructurePage';
+import { PartnersPage } from './modules/workspace/PartnersPage';
+import { ArticlesPage } from './modules/workspace/ArticlesPage';
+import { NotificationsPage } from './modules/workspace/NotificationsPage';
+import { TasksPage } from './modules/workspace/TasksPage';
+import { PayslipsPage } from './modules/workspace/PayslipsPage';
+import { FormBuilderPage } from './modules/workspace/FormBuilderPage';
+import { AlertsPage, SalaryAnnexurePage } from './modules/workspace/AlertsAndSalaryPages';
+import { DocumentRequestPage } from './modules/workspace/DocumentRequestPage';
+import { GeneralSettingsPage } from './modules/workspace/GeneralSettingsPage';
+import { ApprovalsPage } from './modules/workspace/ApprovalsPage';
+import { DocumentProcessingPage } from './modules/workspace/DocumentProcessingPage';
+import { ReportsPage } from './modules/workspace/ReportsPage';
+import { CandidateDashboardsPage } from './modules/workspace/CandidateDashboardsPage';
 import { UserSettingsModule } from './modules/user-settings/UserSettingsModule';
 import { MOCK_CANDIDATES } from './data/mockOnboardingData';
 import { INITIAL_DIRECTORY_FILTERS } from './data/directoryDefaults';
@@ -213,6 +228,37 @@ function AppContent() {
       )}
 
       {isClientView(currentView) && <ClientsModule key={currentView} view={currentView} onNavigate={handleSidebarNavigate} />}
+
+      {currentView === 'hierarchy' && <HierarchyPage candidates={candidates} />}
+
+      {currentView === 'org-structure' && <OrgStructurePage />}
+
+      {currentView === 'tasks' && <TasksPage candidates={candidates} />}
+
+      {currentView === 'payslips' && <PayslipsPage candidates={candidates} />}
+
+      {currentView === 'form-builder' && <FormBuilderPage />}
+
+      {currentView === 'notifications' && <NotificationsPage />}
+
+      {currentView === 'articles' && <ArticlesPage />}
+
+      {currentView === 'partners' && <PartnersPage />}
+
+      {currentView === 'alerts' && <AlertsPage />}
+
+      {currentView === 'doc-requests' && <DocumentRequestPage candidates={candidates} />}
+
+      {currentView === 'salary-annexure' && <SalaryAnnexurePage />}
+
+      {currentView === 'general-settings' && <GeneralSettingsPage />}
+
+      {currentView === 'approvals' && <ApprovalsPage candidates={candidates} />}
+
+      {currentView === 'doc-processing' && <DocumentProcessingPage candidates={candidates} />}
+
+      {currentView === 'cand-dashboards' && <CandidateDashboardsPage candidates={candidates} />}
+      {currentView === 'reports' && <ReportsPage candidates={candidates} />}
 
       {currentView === 'contracts' && <ContractsModule />}
 

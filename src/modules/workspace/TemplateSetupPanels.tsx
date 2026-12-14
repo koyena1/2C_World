@@ -124,7 +124,7 @@ export const IdCardTemplatesPanel: React.FC = () => {
       {preview && (
         <Modal title={preview.name} subtitle={`${preview.client} · ${preview.size}`} icon={<IdCard className="w-4 h-4" />} onClose={() => setPreview(null)} footer={<button type="button" className="cc-btn cc-btn-secondary" onClick={() => setPreview(null)}>Close</button>}>
           <div className="flex justify-center py-3">
-            <div className="bg-white text-slate-800 shadow" style={{ width: preview.size.startsWith('Vertical') ? 190 : 320, height: preview.size.startsWith('Vertical') ? 320 : 190, padding: mm(preview.margin), border: `${Math.max(1, Number(preview.borderInset) + Number(preview.borderOutset))}px solid ${/^#[0-9a-f]{3,8}$/i.test(preview.borderColor) ? preview.borderColor : '#64748b'}` }}>
+            <div className="bg-white text-slate-800 shadow max-w-full" style={{ width: preview.size.startsWith('Vertical') ? 190 : 320, height: preview.size.startsWith('Vertical') ? 320 : 190, padding: mm(preview.margin), border: `${Math.max(1, Number(preview.borderInset) + Number(preview.borderOutset))}px solid ${/^#[0-9a-f]{3,8}$/i.test(preview.borderColor) ? preview.borderColor : '#64748b'}` }}>
               <div style={{ padding: mm(preview.padding) }} className="h-full flex flex-col items-center justify-center text-center">
                 <div className="w-14 h-14 rounded-full bg-slate-200 mb-2" />
                 <p className="font-bold text-sm">Priya Sharma</p>

@@ -131,7 +131,7 @@ export function MasterSection<T extends { id: string; status: MasterStatus }>(p:
         title={p.title}
         subtitle={p.subtitle}
         action={
-          <div className="flex gap-2">
+          <div className="flex gap-2 [&>.cc-btn]:flex-1 sm:[&>.cc-btn]:flex-none">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"

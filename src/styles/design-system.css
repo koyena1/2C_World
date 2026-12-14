@@ -392,7 +392,7 @@ html.dark .cc-tab-active:hover { color: #0b1220; }
 @media (max-width: 1023px) {
   .cc-table-wrap:has(> .cc-table-stack) { border: 0; overflow: visible; background: transparent; }
   /* A table that was given a desktop min-width (min-w-[760px] ...) must be allowed to shrink to the card. */
-  .cc-table-stack { min-width: 0; max-width: 100%; }
+  .cc-table-stack { min-width: 0 !important; max-width: 100%; }
   .cc-table-stack, .cc-table-stack tbody, .cc-table-stack tr, .cc-table-stack td { display: block; width: 100%; }
   .cc-table-stack thead { display: none; }
   .cc-table-stack tbody tr {

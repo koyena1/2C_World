@@ -64,7 +64,7 @@ export const HierarchyPage: React.FC<{ candidates: Candidate[] }> = ({ candidate
   };
 
   const mgrSelect = (value: string, onChange: (v: string) => void, label: string, exclude?: string) => (
-    <SelectMenu className="cc-input !h-8 min-w-[170px]" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+    <SelectMenu className="cc-input !h-8 w-full sm:w-auto sm:min-w-[170px]" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Select manager</option>
       {managerOptions.filter((m) => m.id !== exclude).map((m) => (
         <option key={m.id} value={m.id}>{m.label}</option>

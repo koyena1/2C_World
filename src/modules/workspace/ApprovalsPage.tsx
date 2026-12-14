@@ -12,6 +12,7 @@ import { Chip } from '../dashboard/command-center/shared';
 import type { Candidate } from '../../types/onboarding';
 import { ActionBtn, EmptyRow, Field, FilterBar, FormError, KpiGrid, Modal, PagerBar, RowActions, SearchBox, usePaging, formatDate } from '../clients/ClientUi';
 import { createListStore } from './listStore';
+import { DailyFlashTab } from './DailyFlashTab';
 
 type Status = 'Pending' | 'Approved' | 'Rejected';
 export interface LeaveReq { id: string; candidateId: string; kind: 'Leave' | 'Comp-Off'; leaveType: string; from: string; to: string; days: number; reason: string; status: Status; myTeam: boolean; note: string }
@@ -156,12 +157,13 @@ export const ApprovalsPage: React.FC<{ candidates: Candidate[] }> = ({ candidate
   }, [people]);
   return (
     <div className="flex-1 flex flex-col">
-      <PageHeader icon={CalendarClock} title="Leave & Comp-Off Approvals" subtitle="Approve leave and comp-off requests and review team attendance logs" />
+      <PageHeader icon={CalendarClock} title="Manager Attendance" subtitle="Approve leave and comp-off requests, review team attendance logs and the daily flash" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'leave', label: 'Leave Manage' }, { value: 'compoff', label: 'CO + Request' }, { value: 'team', label: 'Team Attendance' }]} value={tab} onChange={setTab} />
+        <CategoryTabs tabs={[{ value: 'leave', label: 'Leave Manage' }, { value: 'compoff', label: 'CO + Request' }, { value: 'team', label: 'Team Attendance' }, { value: 'flash', label: 'Daily Flash' }]} value={tab} onChange={setTab} />
         {tab === 'leave' && <Requests kind="Leave" people={people} onToast={showToast} />}
         {tab === 'compoff' && <Requests kind="Comp-Off" people={people} onToast={showToast} />}
         {tab === 'team' && <TeamAttendance people={people} />}
+        {tab === 'flash' && <DailyFlashTab people={people} />}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

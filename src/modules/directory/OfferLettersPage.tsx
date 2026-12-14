@@ -8,6 +8,7 @@ import { FileText } from 'lucide-react';
 import { LetterBuilderPanel } from './LetterBuilderPanel';
 import { LetterApprovalsPanel } from './LetterApprovalsPanel';
 import { LetterSetupPanel } from '../workspace/TemplateSetupPanels';
+import { BulkLetterGenerationPanel } from './BulkLetterGenerationPanel';
 
 interface OfferLettersPageProps {
   candidates: Candidate[];
@@ -19,6 +20,7 @@ const TABS = [
   { value: 'templates', label: 'Templates & Variables' },
   { value: 'approvals', label: 'Letter Approvals' },
   { value: 'setup', label: 'Letter Setup' },
+  { value: 'bulk', label: 'Bulk Letter Generation' },
 ];
 
 /** Stand-alone "Letter Builder" page (opened from the sidebar menu). The Letters tab is the original screen. */
@@ -52,6 +54,12 @@ export const OfferLettersPage: React.FC<OfferLettersPageProps> = ({ candidates, 
         <>
           <PageHeader icon={FileText} title="Letter Setup" subtitle="Map each letter to its client, signature rule and the email, WhatsApp and SMS sent with it" />
           <PageBody><LetterSetupPanel /></PageBody>
+        </>
+      )}
+      {tab === 'bulk' && (
+        <>
+          <PageHeader icon={FileText} title="Bulk Letter Generation" subtitle="Generate many letters and annexures at once from one sheet" />
+          <PageBody><BulkLetterGenerationPanel /></PageBody>
         </>
       )}
       {tab === 'approvals' && (

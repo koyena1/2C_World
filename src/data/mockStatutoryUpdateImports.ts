@@ -2,7 +2,7 @@ import type { ImportContextField, ImportTypeDefinition, TemplateColumn } from '.
 
 /**
  * Bulk Statutory & Data Updates: the "update existing candidates from a sheet" imports
- * (UAN, ESIC, CTC, Status & LWD, End of Contract, Client Code, PF Amount).
+ * (UAN, ESIC, CTC, Status & LWD, End of Contract, Client Code, Emp Code, PF Amount); this is the Dev HRMS "Manage Stat Module".
  * Each is keyed on the employee code and changes one field group on candidates that already exist.
  */
 
@@ -151,6 +151,19 @@ export const STATUTORY_IMPORT_TYPES: ImportTypeDefinition[] = [
     guidelines: ['The client code must be unique inside the same client.'],
     ok: 88,
     err: 0,
+  }),
+  build({
+    id: 'emp-code-bulk-update',
+    name: 'Emp Code Bulk Update',
+    shortName: 'Emp Code',
+    description: 'Replace the employee code of many candidates at once, for example after the client re-issues codes.',
+    badge: 'Identity',
+    file: 'Template_Emp_Code_Bulk_Update.xlsx',
+    cols: [{ key: 'New_Employee_Code', name: 'New Employee Code', type: 'Text', sample: 'ED5001', description: 'Employee code to set for the candidate', rule: 'Unique across all candidates' }],
+    guidelines: ['The new employee code must not already belong to another candidate.', 'The Employee Code column holds the current code; New Employee Code holds the replacement.'],
+    error: { row: 6, identifier: 'ED0412', field: 'New_Employee_Code', value: 'ED4495', reason: 'This employee code is already used by another candidate.', fix: 'Use an unused employee code' },
+    ok: 52,
+    err: 1,
   }),
   build({
     id: 'pf-amount-bulk-update',

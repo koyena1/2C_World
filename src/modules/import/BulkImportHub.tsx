@@ -138,7 +138,7 @@ export const BulkImportHub: React.FC<BulkImportHubProps> = ({ onSelectImportType
     <div className="flex-1 flex flex-col">
       <PageHeader
         icon={UploadCloud}
-        title="Bulk Excel Import"
+        title="Bulk Import"
         subtitle="Upload structured Excel files for candidate, payroll, attendance, leave, and master data operations."
         actions={
           <div className="relative min-w-[240px]">

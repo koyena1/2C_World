@@ -93,7 +93,7 @@ export const AttendanceModule: React.FC = () => {
     { id: 'Geo Fence', label: 'Geo Fence' },
     { id: 'Overtime Config', label: 'Overtime Config' },
     { id: 'Leave Rules', label: 'Leave Rules' },
-    ...(regularizationAccess !== 'none' ? [{ id: 'Regularization', label: 'Regularization' }] : []),
+    ...(regularizationAccess !== 'none' ? [{ id: 'Regularization', label: 'Swipe Request' }] : []),
     ...(notificationsAccess !== 'none' ? [{ id: 'Notifications', label: 'Notifications' }] : []),
   ];
 

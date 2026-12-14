@@ -22,6 +22,8 @@ import { LegalModule } from './modules/legal/LegalModule';
 import { HierarchyPage } from './modules/workspace/HierarchyPage';
 import { OrgStructurePage } from './modules/workspace/OrgStructurePage';
 import { PartnersPage } from './modules/workspace/PartnersPage';
+import { KnowledgeBasePage } from './modules/workspace/KnowledgeBasePage';
+import { RejoinRequestsPage } from './modules/directory/RejoinRequestsPage';
 import { ArticlesPage } from './modules/workspace/ArticlesPage';
 import { NotificationsPage } from './modules/workspace/NotificationsPage';
 import { TasksPage } from './modules/workspace/TasksPage';
@@ -242,6 +244,10 @@ function AppContent() {
       {currentView === 'notifications' && <NotificationsPage />}
 
       {currentView === 'articles' && <ArticlesPage />}
+
+      {currentView === 'knowledge-base' && <KnowledgeBasePage />}
+
+      {currentView === 'rejoin-requests' && <RejoinRequestsPage />}
 
       {currentView === 'partners' && <PartnersPage />}
 

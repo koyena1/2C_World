@@ -197,7 +197,7 @@ export const DocumentRequestPage: React.FC<{ candidates: Candidate[] }> = ({ can
   const { message, showToast, hideToast } = useToast(3500);
   return (
     <div className="flex-1 flex flex-col">
-      <PageHeader icon={FileStack} title="Document Request" subtitle="Ask for candidate documents in bulk, get approval, then download" />
+      <PageHeader icon={FileStack} title="Bulk Doc Download" subtitle="Ask for candidate documents in bulk, get approval, then download" />
       <PageBody>
         <CategoryTabs tabs={[{ value: 'create', label: 'Create Request' }, { value: 'created', label: 'Created Request' }]} value={tab} onChange={setTab} />
         {tab === 'create' ? <CreateRequest candidates={candidates} onCreated={(m) => { showToast(m); setTab('created'); }} /> : <CreatedRequests candidates={candidates} onToast={showToast} />}

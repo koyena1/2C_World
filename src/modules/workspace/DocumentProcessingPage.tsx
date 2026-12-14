@@ -107,7 +107,7 @@ export const DocumentProcessingPage: React.FC<{ candidates: Candidate[] }> = ({ 
   const [tab, setTab] = useState('status');
   return (
     <div className="flex-1 flex flex-col">
-      <PageHeader icon={FileCheck2} title="Document Processing" subtitle="Document status by client, approvals waiting for verification, and leads pending migration" />
+      <PageHeader icon={FileCheck2} title="Doc Manage" subtitle="Document status by client, approvals waiting for verification, and leads pending migration" />
       <PageBody>
         <CategoryTabs tabs={[{ value: 'status', label: 'Doc Process' }, { value: 'approval', label: 'Approval Required' }, { value: 'leads', label: "Lead's & Migration Pending" }]} value={tab} onChange={setTab} />
         {tab === 'status' && <ClientDocStatus people={candidates} />}

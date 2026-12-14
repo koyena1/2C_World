@@ -611,7 +611,7 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
       {/* Page header strip (shared with every page) */}
       <PageHeader
           icon={Users}
-          title="Candidate Directory"
+          title="Candidate List"
           badge={<span className="cc-accent-chip text-[11px] font-semibold px-2 py-0.5 rounded-md">2COMS Onboarding Pipeline</span>}
           subtitle="Search, filter, track onboarding milestones, statutory KYC, and manage all candidate dossiers"
           actions={

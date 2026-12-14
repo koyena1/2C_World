@@ -309,7 +309,7 @@ export const ImportTypeWorkspace: React.FC<ImportTypeWorkspaceProps> = ({
           <div className="cc-muted flex items-center flex-wrap gap-1.5">
             <button type="button" onClick={onBackToHub} className="cc-accent font-semibold inline-flex items-center gap-1 hover:underline">
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Bulk Excel Import Hub</span>
+              <span>Bulk Import Hub</span>
             </button>
             <ChevronRight className="w-3 h-3" />
             <span>{importType.category}</span>

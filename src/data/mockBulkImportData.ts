@@ -112,10 +112,10 @@ export const IMPORT_CATEGORIES = [
   {
     id: 'statutory-updates',
     name: 'Statutory & Data Updates',
-    description: 'Update existing candidates in bulk: UAN, ESIC, CTC, status and last working date, end of contract, client code and PF amount.',
+    description: 'Manage Stat Module: update existing candidates in bulk: UAN, ESIC, CTC, status and last working date, end of contract, client code, employee code and PF amount.',
     iconName: 'ShieldCheck',
     colorTheme: 'rose',
-    types: ['uan-bulk-update', 'esic-bulk-update', 'ctc-bulk-update', 'status-lwd-bulk-update', 'end-of-contract-bulk-update', 'client-code-bulk-update', 'pf-amount-bulk-update']
+    types: ['uan-bulk-update', 'esic-bulk-update', 'ctc-bulk-update', 'status-lwd-bulk-update', 'end-of-contract-bulk-update', 'client-code-bulk-update', 'emp-code-bulk-update', 'pf-amount-bulk-update']
   }
 ];
 

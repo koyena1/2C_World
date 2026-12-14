@@ -40,6 +40,7 @@ import { ExportPermissionsSection } from './ExportPermissionsSection';
 import { DocumentRulesSection } from './DocumentRulesSection';
 import { SwitchMappingSection } from './SwitchMappingSection';
 import { ClientFeaturesSection } from './ClientFeaturesSection';
+import { MenuAccessSection } from './MenuAccessSection';
 import { useFeatureAccess } from '../../context/RoleContext';
 
 // Drawers & Modals
@@ -56,6 +57,7 @@ import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
 
 export type UserSettingsTab = 
+  | 'menu-access'
   | 'users' 
   | 'roles' 
   | 'matrix' 
@@ -570,6 +572,7 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
             { value: 'roles', label: 'Roles' },
             { value: 'matrix', label: 'Permission Matrix' },
             { value: 'registry', label: 'Permission Registry' },
+            { value: 'menu-access', label: 'Menu' },
             { value: 'clients', label: 'Client Access Mapping' },
             { value: 'my-access', label: 'My Access' },
             ...(currentUserRole !== 'HR' ? [{ value: 'audit', label: 'Access Audit Log' }] : []),
@@ -633,6 +636,9 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
             onDeletePermission={handleDeletePermissionFromRegistry}
           />
         )}
+
+        {/* MENU ACCESS (Dev HRMS: User Management > Menu) */}
+        {activeSection === 'menu-access' && <MenuAccessSection roles={roles} currentUserRole={currentUserRole} onShowToast={showToast} />}
 
         {/* 5. CLIENT ACCESS MAPPING */}
         {activeSection === 'clients' && (

@@ -612,7 +612,7 @@ export const IdCardModule: React.FC<IdCardModuleProps> = ({ candidates, onCandid
 
   return (
     <>
-      <PageHeader icon={IdCard} title="ID Card Management" subtitle="Generate, download and print employee ID cards in bulk" badge={!canManage ? <Chip tone="muted"><Lock className="w-3 h-3 mr-1" aria-hidden />View only</Chip> : undefined} />
+      <PageHeader icon={IdCard} title="ID Card Builder" subtitle="Generate, download and print employee ID cards in bulk" badge={!canManage ? <Chip tone="muted"><Lock className="w-3 h-3 mr-1" aria-hidden />View only</Chip> : undefined} />
       <PageBody>
         <div className="cc-grid grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Candidates" value={stats.total} detail="Eligible for an ID card" icon={Users} tone="info" onClick={() => setCardFilter('all')} active={cardFilter === 'all'} />

@@ -83,7 +83,8 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         icon: LayoutDashboard,
         activeViews: ['dashboard', 'overview'],
       },
-      { id: 'cand-dashboards', label: 'Candidate Dashboards', viewId: 'cand-dashboards', icon: BarChart3 },
+      // Temporarily hidden: re-enable by uncommenting. Page, route and App.tsx wiring are intact.
+      // { id: 'cand-dashboards', label: 'Candidate Dashboards', viewId: 'cand-dashboards', icon: BarChart3 },
     ],
   },
   {

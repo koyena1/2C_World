@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Search, X } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { AlertTriangle, ChevronDown, ChevronUp, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Chip } from '../dashboard/command-center/shared';
 import type { Tone } from '../dashboard/command-center/types';
 import { PaginationControls, PaginationSummary } from '../../components/ui/Pagination';
@@ -280,7 +280,67 @@ export const RowActions: React.FC<{ children: React.ReactNode }> = ({ children }
 /** KPI row: 2 columns on phones, 4 from lg. */
 export const KpiGrid: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">{children}</div>;
 
-/** Filter card: search + dropdowns in a responsive grid. */
-export const FilterBar: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
-  <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-3', className)}>{children}</div>
-);
+/** Controls always visible in a filter bar: Search plus the three most-used filters (Client, Location, Status ...). Anything after them goes behind "More Filters". */
+export const PRIMARY_FILTERS = 4;
+
+/** How many filter controls inside these nodes are set (a dropdown/input with a value other than empty or "all", or a ticked box). */
+const countActiveFilters = (nodes: React.ReactNode): number => {
+  let n = 0;
+  React.Children.forEach(nodes, (child) => {
+    if (!React.isValidElement(child)) return;
+    const p = child.props as { value?: unknown; checked?: unknown; children?: React.ReactNode };
+    if ('value' in p || 'checked' in p) {
+      if (p.checked === true || (typeof p.value === 'string' && p.value !== '' && p.value !== 'all')) n += 1;
+    } else if (p.children) {
+      n += countActiveFilters(p.children);
+    }
+  });
+  return n;
+};
+
+/**
+ * Filter card used by every list page: Search + the main filters stay in view; any further filters sit behind one
+ * "More Filters" button (same look as the Candidate List) that opens and closes an inline panel. Values live in the page,
+ * so filtering keeps working while the panel is closed and the button shows how many extra filters are set.
+ */
+export const FilterBar: React.FC<{ children: React.ReactNode; className?: string; primary?: number }> = ({ children, className, primary = PRIMARY_FILTERS }) => {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const items = React.Children.toArray(children);
+  if (items.length <= primary) {
+    return <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mb-3', className)}>{children}</div>;
+  }
+  const more = items.slice(primary);
+  const active = countActiveFilters(more);
+  const highlighted = open || active > 0;
+  return (
+    <div className="mb-3 space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 items-end gap-2">
+        {items.slice(0, primary)}
+        <button
+          type="button"
+          className={cn('cc-btn cc-btn-secondary w-full justify-center', highlighted && '!border-[var(--cc-accent)] !text-[var(--cc-accent)]')}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <span>More Filters</span>
+          {active > 0 && <span className="px-1.5 rounded-full text-[10px] font-bold bg-sky-600 text-white tabular-nums">{active}</span>}
+          {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+      {open && (
+        <div
+          id={panelId}
+          role="group"
+          aria-label="More filters"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 rounded-xl border p-3 [border-color:var(--cc-divider)]"
+          onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
+        >
+          {more}
+        </div>
+      )}
+    </div>
+  );
+};

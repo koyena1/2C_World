@@ -7,7 +7,7 @@ import { KpiCard } from '../../components/page/KpiCard';
 import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import type { Candidate, KycRecord } from '../../types/onboarding';
-import { EmptyRow, exportRowsCsv, Field, KpiGrid, PagerBar, SearchBox, usePaging, formatDate } from '../clients/ClientUi';
+import { EmptyRow, exportRowsCsv, Field, FilterBar, KpiGrid, PagerBar, SearchBox, usePaging, formatDate } from '../clients/ClientUi';
 
 /**
  * Candidate dashboards: the Dev Server's Dashboard sub-menu (Over View, Offer Letter, Candidate Status,
@@ -161,31 +161,28 @@ export const CandidateDashboardsPage: React.FC<{ candidates: Candidate[] }> = ({
 
         <SectionCard title="Filters" subtitle="Apply to every dashboard">
           <form onSubmit={(e) => { e.preventDefault(); setApplied(draft); setOpen(null); }} className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FilterBar>
+              <Field label="Search by"><SearchBox value={draft.search} onChange={(v) => set('search', v)} placeholder="Emp code, name, contact, email, Aadhaar or PAN" /></Field>
               <Sel label="Client name" value={draft.client} onChange={(v) => set('client', v)} options={opt(uniq((c) => c.clientName))} all="All clients" />
               <Sel label="Location" value={draft.location} onChange={(v) => set('location', v)} options={opt(uniq((c) => c.workLocation))} all="All locations" />
-              <Sel label="Designation" value={draft.designation} onChange={(v) => set('designation', v)} options={opt(uniq((c) => c.designation))} all="All designations" />
               <Sel label="Candidate status" value={draft.status} onChange={(v) => set('status', v)} options={opt(statuses)} all="All statuses" />
+              <Sel label="Designation" value={draft.designation} onChange={(v) => set('designation', v)} options={opt(uniq((c) => c.designation))} all="All designations" />
               <Sel label="Bank verification (₹1)" value={draft.penny} onChange={(v) => set('penny', v)} options={PENNY_OPTIONS} all="All ₹1 statuses" />
               {dash === 'other' && <Sel label="Letter" value={draft.letter} onChange={(v) => set('letter', v)} options={opt(letterTitles)} all="All letters" />}
               <DateField label="Date of registration from" value={draft.regFrom} onChange={(v) => set('regFrom', v)} />
               <DateField label="Date of registration to" value={draft.regTo} onChange={(v) => set('regTo', v)} />
               <DateField label="Date of joining from" value={draft.dojFrom} onChange={(v) => set('dojFrom', v)} />
               <DateField label="Date of joining to" value={draft.dojTo} onChange={(v) => set('dojTo', v)} />
-            </div>
-            <p className="cc-label !mb-0 pt-1">Additional filters from candidate list</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <DateField label="End of contract from" value={draft.eocFrom} onChange={(v) => set('eocFrom', v)} />
               <DateField label="End of contract to" value={draft.eocTo} onChange={(v) => set('eocTo', v)} />
               <Sel label="Aadhaar status" value={draft.aadhaar} onChange={(v) => set('aadhaar', v)} options={KYC_OPTIONS} all="Any status" />
               <Sel label="PAN status" value={draft.pan} onChange={(v) => set('pan', v)} options={KYC_OPTIONS} all="Any status" />
               <Sel label="Bank status" value={draft.bank} onChange={(v) => set('bank', v)} options={KYC_OPTIONS} all="Any status" />
               <Sel label="UAN status" value={draft.uan} onChange={(v) => set('uan', v)} options={KYC_OPTIONS} all="Any status" />
-              <Field label="Search by"><SearchBox value={draft.search} onChange={(v) => set('search', v)} placeholder="Emp code, name, contact, email, Aadhaar or PAN" /></Field>
               <label className="inline-flex items-center gap-2 text-xs cc-text cursor-pointer pt-5">
                 <input type="checkbox" checked={draft.mine} onChange={(e) => set('mine', e.target.checked)} className="accent-sky-500" /> Show my candidate
               </label>
-            </div>
+            </FilterBar>
             <div className="flex gap-2">
               <button type="submit" className="cc-btn cc-btn-primary">Apply</button>
               <button type="button" className="cc-btn cc-btn-secondary" onClick={reset}>Reset</button>

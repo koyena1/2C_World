@@ -98,7 +98,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
       },
       {
         id: 'offer-letters',
-        label: 'Offer Letters',
+        label: 'Letter Builder',
         viewId: 'offer-letters',
         icon: FileText,
         notify: 'pendingOffers',

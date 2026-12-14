@@ -690,8 +690,8 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
       {/* Header strip: title + description, with Export CSV beside them */}
       <PageHeader
         icon={FileText}
-        title="Offer Letter Operations"
-        subtitle="Generate, dispatch and track offer letters across all candidates"
+        title="Letter Builder"
+        subtitle="Generate, dispatch and track letters across all candidates"
         actions={
           <button
             onClick={handleExportCsv}

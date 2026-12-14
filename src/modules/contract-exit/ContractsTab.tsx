@@ -247,7 +247,7 @@ export const ContractsTab: React.FC<{ candidates: Candidate[]; onNavigate?: (vie
 
   const openLetterBuilder = () => {
     if (onNavigate) onNavigate('offer-letters');
-    else showToast('Letter Builder lives under Offer Letters -> Templates');
+    else showToast('Letter templates live under Letter Builder -> Templates & Variables');
   };
 
   const changeWorkflow = (id: CallWorkflow['id'], change: Partial<CallWorkflow>, note: string) => {

@@ -21,7 +21,7 @@ const TABS = [
   { value: 'setup', label: 'Letter Setup' },
 ];
 
-/** Stand-alone "Offer Letters" page (opened from the sidebar menu). The Letters tab is the original screen. */
+/** Stand-alone "Letter Builder" page (opened from the sidebar menu). The Letters tab is the original screen. */
 export const OfferLettersPage: React.FC<OfferLettersPageProps> = ({ candidates, onOpenCandidateProfile }) => {
   const [tab, setTab] = useState('letters');
   return (

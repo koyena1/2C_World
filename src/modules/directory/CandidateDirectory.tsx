@@ -36,7 +36,6 @@ import {
 } from 'lucide-react';
 import { Candidate, FilterOptions, JoiningStatus } from '../../types/onboarding';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { ExportCsvControl } from '../hr-ops/ExportCsvControl';
 import { FilterDrawer } from './FilterDrawer';
 import { CandidatePreviewDrawer } from './CandidatePreviewDrawer';
 import { useTheme } from '../../hooks/useTheme';
@@ -107,6 +106,7 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
 
   // UI States
   const [activeTab, setActiveTab] = useState<string>('all');
+  const [sourceScope, setSourceScope] = useState<'all' | 'internal' | 'external'>('all');
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = useState<boolean>(false);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false);
   const [previewCandidate, setPreviewCandidate] = useState<Candidate | null>(null);
@@ -231,6 +231,10 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
   // Filtering candidates with robust AND conditions
   const filteredCandidates = useMemo(() => {
     return candidates.filter((cand) => {
+      // 0. Source Scope (All / Internal / External)
+      if (sourceScope === 'internal' && cand.source !== 'Internal Referral') return false;
+      if (sourceScope === 'external' && cand.source === 'Internal Referral') return false;
+
       // 1. Tab Milestone Filter
       if (activeTab === 'yet_to_join' && cand.joiningStatus !== 'Yet to Join') return false;
       if (activeTab === 'kyc_pending' && cand.overallKycStatus !== 'Pending Manual Review' && cand.overallKycStatus !== 'API Mismatch') return false;
@@ -332,7 +336,7 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
 
       return true;
     });
-  }, [candidates, filters, activeTab]);
+  }, [candidates, filters, activeTab, sourceScope]);
 
   // Sort filtered candidates
   const sortedCandidates = useMemo(() => {
@@ -616,7 +620,46 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
           subtitle="Search, filter, track onboarding milestones, statutory KYC, and manage all candidate dossiers"
           actions={
             <>
-              <ExportCsvControl candidates={filteredCandidates} onDone={showToast} />
+              <div
+                role="tablist"
+                aria-label="Candidate source scope"
+                className={`inline-flex items-center p-0.5 rounded-lg border ${
+                  isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-100/90 border-slate-200'
+                }`}
+              >
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'internal', label: 'Internal' },
+                    { id: 'external', label: 'External' },
+                  ] as const
+                ).map((tab) => {
+                  const selected = sourceScope === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setSourceScope(tab.id);
+                        setCurrentPage(1);
+                      }}
+                      className={`px-3.5 py-1.5 text-xs rounded-md transition-all cursor-pointer ${
+                        selected
+                          ? isDark
+                            ? 'bg-slate-900 text-white font-semibold shadow-2xs'
+                            : 'bg-white text-slate-900 font-semibold shadow-2xs'
+                          : isDark
+                            ? 'text-slate-300 hover:text-white font-medium'
+                            : 'text-slate-600 hover:text-slate-900 font-medium'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={onOpenInviteModal}

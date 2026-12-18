@@ -5,7 +5,7 @@ import { cn } from '../../utils/cn';
 import { SidebarFooter } from './SidebarFooter';
 import { SidebarGroup } from './SidebarGroup';
 import { SidebarHeader } from './SidebarHeader';
-import { SidebarItem } from './SidebarItem';
+import { SidebarItem, SidebarSubmenu } from './SidebarItem';
 import {
   DEFAULT_SIDEBAR_USER_KEY,
   SIDEBAR_BRANDING,
@@ -19,6 +19,7 @@ import type {
   SidebarNotifications,
   SidebarBranding,
   SidebarGroupConfig,
+  SidebarItemConfig,
   SidebarUser,
 } from './sidebar.types';
 import { filterGroupsByRole, hasNotification, isItemActive } from './sidebar.utils';
@@ -84,11 +85,25 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
   const visibleGroups = useMemo(() => filterGroupsByRole(groups, role), [groups, role]);
 
-  // Group open/closed state (accordion). Only `defaultOpen` groups start open; clicking a
-  // heading opens that group and closes every other one (clicking an open heading closes it).
+  // Category open/closed state: each category is independently expandable and collapsible.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(groups.map((g) => [g.id, (g.defaultOpen ?? false) || g.items.some((i) => isItemActive(i, currentView))]))
+    Object.fromEntries(
+      groups.map((g) => [g.id, (g.defaultOpen ?? true) || g.items.some((i) => isItemActive(i, currentView))])
+    )
   );
+
+  // Submenu open/closed state (e.g. Candidate Directory, Client Directory, Workspace & Setup).
+  const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>(() => {
+    const entries: Array<[string, boolean]> = [];
+    for (const g of groups) {
+      for (const item of g.items) {
+        if (item.children?.length) {
+          entries.push([item.id, (item.defaultOpen ?? false) || isItemActive(item, currentView)]);
+        }
+      }
+    }
+    return Object.fromEntries(entries);
+  });
 
   const userKey = users[role ?? DEFAULT_SIDEBAR_USER_KEY] ? (role ?? DEFAULT_SIDEBAR_USER_KEY) : DEFAULT_SIDEBAR_USER_KEY;
   const baseUser = users[userKey];
@@ -96,40 +111,72 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   // Name / email can be edited from the profile dialog; everything else comes from the config.
   const user = edits ? { ...baseUser, name: edits.name, email: edits.email } : baseUser;
 
-  // Expanded sidebar, parent click: a closed parent opens (the others close) and its first child
-  // page is shown; clicking an already-open parent collapses it.
-  const handleParentClick = (group: SidebarGroupConfig) => {
-    if (openGroups[group.id]) {
-      setOpenGroups((prev) => ({ ...prev, [group.id]: false }));
-      return;
-    }
-    setOpenGroups(Object.fromEntries(groups.map((g) => [g.id, g.id === group.id])));
-    const first = group.items[0];
-    if (first) onNavigate(first.viewId, { keepOpen: true });
+  const handleGroupToggle = (group: SidebarGroupConfig) => {
+    setOpenGroups((prev) => ({ ...prev, [group.id]: !(prev[group.id] ?? true) }));
   };
 
-  const renderItem = (group: SidebarGroupConfig, itemIdx: number) => {
-    const item = group.items[itemIdx];
-    const direct = Boolean(group.permanent);
-    return (
-      <SidebarItem
-        key={item.id}
-        item={item}
-        active={isItemActive(item, currentView)}
-        collapsed={collapsed}
-        notify={hasNotification(item, notifications)}
-        // Collapsed: a click on an icon expands the sidebar, opens that icon's menu group
-        // (accordion: the others close) and then navigates as usual.
-        onClick={() => {
-          if (collapsed) {
-            // Standalone items have no menu group to open, so only the rail expands.
-            if (!direct) setOpenGroups(Object.fromEntries(groups.map((g) => [g.id, g.id === group.id])));
-            expand();
+  const handleSubmenuToggle = (item: SidebarItemConfig) => {
+    setOpenSubmenus((prev) => ({ ...prev, [item.id]: !prev[item.id] }));
+  };
+
+  const renderLeafItem = (group: SidebarGroupConfig, item: SidebarItemConfig, parentSubmenu?: SidebarItemConfig) => (
+    <SidebarItem
+      key={item.id}
+      item={item}
+      active={isItemActive(item, currentView)}
+      collapsed={collapsed}
+      notify={hasNotification(item, notifications)}
+      onClick={() => {
+        if (collapsed) {
+          setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
+          if (parentSubmenu) {
+            setOpenSubmenus((prev) => ({ ...prev, [parentSubmenu.id]: true }));
           }
-          onNavigate(item.viewId);
-        }}
-      />
-    );
+          expand();
+        }
+        onNavigate(item.viewId);
+      }}
+    />
+  );
+
+  const renderExpandedEntry = (group: SidebarGroupConfig, item: SidebarItemConfig) => {
+    if (item.children?.length) {
+      return (
+        <SidebarSubmenu
+          key={item.id}
+          item={item}
+          open={openSubmenus[item.id] ?? false}
+          active={isItemActive(item, currentView)}
+          notify={hasNotification(item, notifications)}
+          onToggle={() => handleSubmenuToggle(item)}
+        >
+          {item.children.map((child) => renderLeafItem(group, child, item))}
+        </SidebarSubmenu>
+      );
+    }
+    return renderLeafItem(group, item);
+  };
+
+  const renderCollapsedEntry = (group: SidebarGroupConfig, item: SidebarItemConfig) => {
+    if (item.children?.length) {
+      const firstChild = item.children[0];
+      return (
+        <SidebarItem
+          key={item.id}
+          item={item}
+          active={isItemActive(item, currentView)}
+          collapsed
+          notify={hasNotification(item, notifications)}
+          onClick={() => {
+            setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
+            setOpenSubmenus((prev) => ({ ...prev, [item.id]: true }));
+            expand();
+            if (firstChild) onNavigate(firstChild.viewId);
+          }}
+        />
+      );
+    }
+    return renderLeafItem(group, item);
   };
 
   return (
@@ -143,41 +190,27 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           className={cn('sidebar-fade-in', collapsed ? s.navCollapsed : s.navExpanded)}
         >
           {collapsed
-            ? visibleGroups.map((group) =>
-                group.permanent ? (
-                  group.items.map((_, i) => renderItem(group, i))
-                ) : (
-                // Collapsed: ONLY the parent menu icons (no child items). Clicking one expands the
-                // sidebar, opens that group and goes to its first submenu.
-                <SidebarItem
-                  key={group.id}
-                  item={{ id: group.id, label: group.title, viewId: group.items[0].viewId, icon: group.icon }}
-                  active={group.items.some((i) => isItemActive(i, currentView))}
-                  collapsed
-                  notify={group.items.some((i) => hasNotification(i, notifications))}
-                  onClick={() => {
-                    setOpenGroups(Object.fromEntries(groups.map((g) => [g.id, g.id === group.id])));
-                    expand();
-                    onNavigate(group.items[0].viewId);
-                  }}
-                />
-                )
-              )
+            ? visibleGroups.map((group, idx) => (
+                <React.Fragment key={group.id}>
+                  {idx > 0 && <div className={s.collapsedDivider} role="separator" />}
+                  {group.items.map((item) => renderCollapsedEntry(group, item))}
+                </React.Fragment>
+              ))
             : visibleGroups.map((group) =>
                 group.permanent ? (
                   <div key={group.id} className={s.topLevelItems}>
-                    {group.items.map((_, i) => renderItem(group, i))}
+                    {group.items.map((item) => renderExpandedEntry(group, item))}
                   </div>
                 ) : (
                   <SidebarGroup
                     key={group.id}
                     group={group}
-                    open={openGroups[group.id] ?? false}
+                    open={openGroups[group.id] ?? true}
                     active={group.items.some((i) => isItemActive(i, currentView))}
                     notify={group.items.some((i) => hasNotification(i, notifications))}
-                    onToggle={() => handleParentClick(group)}
+                    onToggle={() => handleGroupToggle(group)}
                   >
-                    {group.items.map((_, i) => renderItem(group, i))}
+                    {group.items.map((item) => renderExpandedEntry(group, item))}
                   </SidebarGroup>
                 )
               )}

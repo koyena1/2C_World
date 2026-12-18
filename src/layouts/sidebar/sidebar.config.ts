@@ -57,7 +57,7 @@ export const SIDEBAR_STORAGE_KEY = '2coms_sidebar_collapsed';
  * (When collapsed there is no room beside the logo, so the logo always turns into the expand button on hover.)
  */
 export type SidebarToggleMode = 'beside-logo' | 'on-logo-hover';
-export const SIDEBAR_TOGGLE_MODE: SidebarToggleMode = 'on-logo-hover';
+export const SIDEBAR_TOGGLE_MODE: SidebarToggleMode = 'beside-logo';
 
 export const SIDEBAR_BRANDING: SidebarBranding = {
   logoSrc: `${import.meta.env.BASE_URL}assets/2coms.png`,
@@ -71,10 +71,10 @@ export const SIDEBAR_BRANDING: SidebarBranding = {
 
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
-    id: 'dashboard-menu',
-    title: 'Dashboard',
+    id: 'overview',
+    title: 'Overview',
     icon: LayoutDashboard,
-    permanent: true,
+    defaultOpen: true,
     items: [
       {
         id: 'dashboard',
@@ -88,105 +88,98 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
     ],
   },
   {
-    id: 'pipeline',
-    title: 'Candidate Pipeline',
+    id: 'talent-management',
+    title: 'Talent Management',
     icon: Workflow,
+    defaultOpen: true,
     items: [
       {
-        id: 'directory',
-        label: 'Candidate List',
-        viewId: 'directory',
+        id: 'candidate-directory',
+        label: 'Candidate Directory',
+        viewId: 'candidate-directory-group',
         icon: Users,
-        notify: 'directoryIssues',
-      },
-      {
-        id: 'offer-letters',
-        label: 'Letter Builder',
-        viewId: 'offer-letters',
-        icon: FileText,
-        notify: 'pendingOffers',
-      },
-      {
-        id: 'hierarchy',
-        label: 'Candidate Hierarchy',
-        viewId: 'hierarchy',
-        icon: Network,
-      },
-      {
-        id: 'invite',
-        label: 'Send Invitation',
-        viewId: 'invite',
-        icon: UserPlus,
-      },
-      {
-        id: 'rejoin-requests',
-        label: 'Rejoin Request',
-        viewId: 'rejoin-requests',
-        icon: RotateCcw,
-      },
-      {
-        id: 'import',
-        label: 'Bulk Import',
-        viewId: 'import',
-        icon: UploadCloud,
-      },
-      {
-        id: 'kyc',
-        label: 'KYC & ₹1 Verification',
-        viewId: 'kyc',
-        icon: ShieldCheck,
-        notify: 'pendingKyc',
-      },
-      {
-        id: 'id-cards',
-        label: 'ID Card Builder',
-        viewId: 'id-cards',
-        icon: IdCard,
+        defaultOpen: true,
+        children: [
+          {
+            id: 'directory',
+            label: 'Candidate List',
+            viewId: 'directory',
+            icon: Users,
+            notify: 'directoryIssues',
+          },
+          {
+            id: 'kyc',
+            label: 'KYC & ₹1 Verification',
+            viewId: 'kyc',
+            icon: ShieldCheck,
+            notify: 'pendingKyc',
+          },
+          {
+            id: 'offer-letters',
+            label: 'Letter Builder',
+            viewId: 'offer-letters',
+            icon: FileText,
+            notify: 'pendingOffers',
+          },
+          {
+            id: 'hierarchy',
+            label: 'Candidate Hierarchy',
+            viewId: 'hierarchy',
+            icon: Network,
+          },
+          {
+            id: 'invite',
+            label: 'Send Invitation',
+            viewId: 'invite',
+            icon: UserPlus,
+          },
+          {
+            id: 'rejoin-requests',
+            label: 'Rejoin Request',
+            viewId: 'rejoin-requests',
+            icon: RotateCcw,
+          },
+          {
+            id: 'import',
+            label: 'Bulk Import',
+            viewId: 'import',
+            icon: UploadCloud,
+          },
+          {
+            id: 'id-cards',
+            label: 'ID Card Builder',
+            viewId: 'id-cards',
+            icon: IdCard,
+          },
+          {
+            id: 'profile',
+            label: 'Candidate 360 Profile',
+            viewId: 'profile',
+            icon: UserCheck,
+          },
+        ],
       },
     ],
   },
   {
     id: 'client-management',
-    title: 'Client Management',
+    title: 'Client & Business Management',
     icon: Building2,
+    defaultOpen: true,
     items: [
-      { id: 'clients', label: 'Client List', viewId: 'clients', activeViews: ['clients', 'client-overview'], icon: Building2 },
-      { id: 'client-locations', label: 'Client Locations', viewId: 'client-locations', icon: MapPin },
-      { id: 'client-vacancies', label: 'Vacancy Manage', viewId: 'client-vacancies', icon: Briefcase },
-      { id: 'client-spocs', label: 'SPOC Manage', viewId: 'client-spocs', icon: UserRound },
-      { id: 'client-industries', label: 'Clients Industry', viewId: 'client-industries', icon: Factory },
-    ],
-  },
-  {
-    id: 'workspace',
-    title: 'Workspace & Setup',
-    icon: Settings,
-    items: [
-      { id: 'org-structure', label: 'Organization Structure', viewId: 'org-structure', icon: Network },
-      { id: 'tasks', label: 'Task Allocation', viewId: 'tasks', icon: ClipboardList },
-      { id: 'payslips', label: 'Payslips', viewId: 'payslips', icon: Receipt },
-      { id: 'form-builder', label: 'Form Builder', viewId: 'form-builder', icon: FileInput },
-      { id: 'notifications', label: 'Email, SMS & WhatsApp', viewId: 'notifications', icon: Bell },
-      { id: 'articles', label: 'Articles', viewId: 'articles', icon: BookOpen },
-      { id: 'knowledge-base', label: 'Knowledge Base', viewId: 'knowledge-base', icon: Library },
-      { id: 'partners', label: 'Partner', viewId: 'partners', icon: Handshake },
-      { id: 'approvals', label: 'Manager Attendance', viewId: 'approvals', icon: CalendarCheck },
-      { id: 'doc-requests', label: 'Bulk Doc Download', viewId: 'doc-requests', icon: FileStack },
-      { id: 'doc-processing', label: 'Doc Manage', viewId: 'doc-processing', icon: FileCheck2 },
-      { id: 'reports', label: 'Onboarding Reports', viewId: 'reports', icon: BarChart3 },
-      { id: 'salary-annexure', label: 'Salary Annexure', viewId: 'salary-annexure', icon: Calculator },
-      { id: 'alerts', label: 'Alerts Manager', viewId: 'alerts', icon: BellRing },
-      { id: 'general-settings', label: 'General Settings', viewId: 'general-settings', icon: Settings2 },
-    ],
-  },
-  {
-    // Former parents (Workforce & Attendance, Experience & 360, Governance & Security) had only
-    // children: they are now direct, headerless sidebar items.
-    id: 'standalone',
-    title: 'Menu',
-    icon: Workflow,
-    permanent: true,
-    items: [
+      {
+        id: 'client-directory',
+        label: 'Client Directory',
+        viewId: 'client-directory-group',
+        icon: Building2,
+        children: [
+          { id: 'clients', label: 'Client List', viewId: 'clients', activeViews: ['clients', 'client-overview'], icon: Building2 },
+          { id: 'client-locations', label: 'Client Locations', viewId: 'client-locations', icon: MapPin },
+          { id: 'client-vacancies', label: 'Vacancy Manage', viewId: 'client-vacancies', icon: Briefcase },
+          { id: 'client-spocs', label: 'SPOC Manage', viewId: 'client-spocs', icon: UserRound },
+          { id: 'client-industries', label: 'Clients Industry', viewId: 'client-industries', icon: Factory },
+        ],
+      },
       {
         id: 'contracts',
         label: 'Contracts & Billing',
@@ -199,6 +192,14 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         viewId: 'legal-entities',
         icon: Landmark,
       },
+    ],
+  },
+  {
+    id: 'workforce-management',
+    title: 'Workforce Management',
+    icon: CalendarCheck,
+    defaultOpen: true,
+    items: [
       {
         id: 'attendance',
         label: 'Attendance & Cycles',
@@ -226,14 +227,14 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         viewId: 'assets-insurance',
         icon: Boxes,
       },
-      {
-        id: 'compliance',
-        label: 'Compliance',
-        viewId: 'compliance',
-        icon: Scale,
-        notify: 'compliance',
-        roles: rolesForView('compliance'),
-      },
+    ],
+  },
+  {
+    id: 'finance-payroll',
+    title: 'Finance & Payroll',
+    icon: Wallet,
+    defaultOpen: true,
+    items: [
       {
         id: 'payroll',
         label: 'Payroll',
@@ -241,6 +242,14 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         icon: Wallet,
         roles: rolesForView('payroll'),
       },
+    ],
+  },
+  {
+    id: 'learning-support',
+    title: 'Learning & Support',
+    icon: GraduationCap,
+    defaultOpen: true,
+    items: [
       {
         id: 'lms',
         label: 'LMS',
@@ -255,11 +264,44 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         icon: LifeBuoy,
         roles: rolesForView('support-ticket'),
       },
+    ],
+  },
+  {
+    id: 'governance-admin',
+    title: 'Governance & Administration',
+    icon: Scale,
+    defaultOpen: true,
+    items: [
       {
-        id: 'profile',
-        label: 'Candidate 360 Profile',
-        viewId: 'profile',
-        icon: UserCheck,
+        id: 'compliance',
+        label: 'Compliance',
+        viewId: 'compliance',
+        icon: Scale,
+        notify: 'compliance',
+        roles: rolesForView('compliance'),
+      },
+      {
+        id: 'workspace',
+        label: 'Workspace & Setup',
+        viewId: 'workspace-setup-group',
+        icon: Settings,
+        children: [
+          { id: 'org-structure', label: 'Organization Structure', viewId: 'org-structure', icon: Network },
+          { id: 'tasks', label: 'Task Allocation', viewId: 'tasks', icon: ClipboardList },
+          { id: 'payslips', label: 'Payslips', viewId: 'payslips', icon: Receipt },
+          { id: 'form-builder', label: 'Form Builder', viewId: 'form-builder', icon: FileInput },
+          { id: 'notifications', label: 'Email, SMS & WhatsApp', viewId: 'notifications', icon: Bell },
+          { id: 'articles', label: 'Articles', viewId: 'articles', icon: BookOpen },
+          { id: 'knowledge-base', label: 'Knowledge Base', viewId: 'knowledge-base', icon: Library },
+          { id: 'partners', label: 'Partner', viewId: 'partners', icon: Handshake },
+          { id: 'approvals', label: 'Manager Attendance', viewId: 'approvals', icon: CalendarCheck },
+          { id: 'doc-requests', label: 'Bulk Doc Download', viewId: 'doc-requests', icon: FileStack },
+          { id: 'doc-processing', label: 'Doc Manage', viewId: 'doc-processing', icon: FileCheck2 },
+          { id: 'reports', label: 'Onboarding Reports', viewId: 'reports', icon: BarChart3 },
+          { id: 'salary-annexure', label: 'Salary Annexure', viewId: 'salary-annexure', icon: Calculator },
+          { id: 'alerts', label: 'Alerts Manager', viewId: 'alerts', icon: BellRing },
+          { id: 'general-settings', label: 'General Settings', viewId: 'general-settings', icon: Settings2 },
+        ],
       },
       {
         id: 'usersettings',

@@ -15,6 +15,10 @@ export interface SidebarItemConfig {
   notify?: string;
   /** Visible only to these roles. Omit = visible to everyone. */
   roles?: string[];
+  /** Optional nested submenu items under this item. */
+  children?: SidebarItemConfig[];
+  /** Initial open state when this item has children. Default: false. */
+  defaultOpen?: boolean;
 }
 
 export interface SidebarGroupConfig {

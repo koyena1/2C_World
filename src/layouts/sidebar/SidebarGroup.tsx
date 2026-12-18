@@ -15,9 +15,8 @@ interface SidebarGroupProps {
   children: React.ReactNode;
 }
 
-/** Expandable pill header with its child items (expanded sidebar only). */
+/** Expandable category section header with its items (expanded sidebar only). */
 export const SidebarGroup: React.FC<SidebarGroupProps> = ({ group, open, active = false, notify = false, onToggle, children }) => {
-  const Icon = group.icon;
   const bodyId = `sidebar-group-${group.id}`;
 
   return (
@@ -28,14 +27,12 @@ export const SidebarGroup: React.FC<SidebarGroupProps> = ({ group, open, active 
         aria-expanded={open}
         aria-controls={bodyId}
         aria-current={active && !open ? 'page' : undefined}
-        // Open: the highlighted child shows where you are. Closed: the parent carries the highlight.
-        className={cn(s.groupHeader, active && !open ? s.itemActive : s.groupHeaderIdle)}
+        className={cn(s.groupHeader, s.groupHeaderIdle, active && !open && 'text-[color:var(--sidebar-fg)]')}
       >
-        <span className="relative shrink-0">
-          <Icon className={s.itemIcon} />
-          {notify && <span className={s.dot} aria-hidden />}
+        <span className="flex items-center gap-1.5 min-w-0 truncate">
+          <span className="truncate">{group.title}</span>
+          {notify && !open && <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[color:var(--sidebar-dot)]" aria-hidden />}
         </span>
-        <span className="flex-1 min-w-0 truncate text-left">{group.title}</span>
         <ChevronDown className={cn(s.groupChevron, open ? 'rotate-0' : '-rotate-90')} />
       </button>
 

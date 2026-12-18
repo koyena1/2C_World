@@ -50,30 +50,43 @@ export const sidebarStyles = {
   brandSubtitle: 'flex items-center gap-1.5 text-[11px] leading-tight truncate text-[color:var(--sidebar-fg-muted)]',
   liveDot: 'w-1.5 h-1.5 rounded-full shrink-0 animate-pulse bg-[color:var(--sidebar-live-dot)]',
 
-  /* ---- Group (expanded) ---- */
-  group: 'space-y-[var(--sidebar-gap)]',
+  /* ---- Category Group (expanded) ---- */
+  group: 'space-y-1',
   groupHeader:
-    'w-full flex items-center gap-2.5 h-[var(--sidebar-item-height)] px-2.5 rounded-[var(--sidebar-radius)] border text-[13px] ' +
-    'cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-white',
+    'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold ' +
+    'uppercase tracking-[0.06em] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-white',
   groupHeaderIdle:
-    'border-[color:var(--sidebar-pill-border)] bg-[color:var(--sidebar-pill-bg)] font-semibold text-[color:var(--sidebar-fg)] ' +
-    'hover:bg-[color:var(--sidebar-hover-bg)] hover:border-[color:var(--sidebar-active-border)]',
-  groupChevron: 'w-4 h-4 shrink-0 text-[color:var(--sidebar-fg-muted)] transition-transform duration-200',
+    'text-[color:var(--sidebar-heading-fg)] hover:text-[color:var(--sidebar-fg)] hover:bg-[color:var(--sidebar-hover-bg)]',
+  groupChevron: 'w-3.5 h-3.5 shrink-0 transition-transform duration-200',
   /* Standalone (parent-less) items: full width, aligned with the group headers */
   topLevelItems: 'space-y-[var(--sidebar-gap)]',
   groupBody: 'grid transition-[grid-template-rows] duration-200 ease-out',
-  groupChildren:
-    'ml-5 pl-3 mt-1 mb-1 border-l border-[color:var(--sidebar-guide-line)] space-y-[var(--sidebar-gap)]',
+  groupChildren: 'space-y-0.5 pt-0.5',
+
+  /* ---- Submenu (nested expandable item) ---- */
+  submenuWrap: 'rounded-[var(--sidebar-radius)] transition-colors duration-200',
+  submenuWrapOpen: 'bg-white/[0.06] border border-white/[0.12] p-1',
+  submenuWrapClosed: 'border border-transparent',
+  submenuHeader:
+    'w-full flex items-center gap-2.5 h-[var(--sidebar-item-height)] px-2.5 rounded-[calc(var(--sidebar-radius)-2px)] border text-[13px] ' +
+    'cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-white',
+  submenuHeaderOpen:
+    'border-white/[0.12] bg-white/[0.08] font-semibold text-[color:var(--sidebar-fg)] hover:bg-[color:var(--sidebar-hover-bg)]',
+  submenuHeaderIdle:
+    'border-transparent bg-transparent font-medium text-[color:var(--sidebar-fg)]/90 ' +
+    'hover:bg-[color:var(--sidebar-hover-bg)] hover:text-[color:var(--sidebar-fg)]',
+  submenuChevron: 'w-4 h-4 shrink-0 text-[color:var(--sidebar-fg-muted)] transition-transform duration-200',
+  submenuChildren: 'pl-3 pr-0.5 pt-1 pb-0.5 space-y-0.5',
 
   /* ---- Item (expanded) ---- */
   item:
-    'w-full flex items-center gap-2.5 h-[var(--sidebar-item-height)] px-2.5 rounded-[var(--sidebar-radius)] border text-[13px] ' +
+    'w-full flex items-center gap-2.5 h-[var(--sidebar-item-height)] px-2.5 rounded-[calc(var(--sidebar-radius)-2px)] border text-[13px] ' +
     'cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-white',
   itemActive:
-    'border-[color:var(--sidebar-active-border)] bg-[color:var(--sidebar-active-bg)] font-semibold text-[color:var(--sidebar-fg)]',
+    'border-[color:var(--sidebar-active-border)] bg-[color:var(--sidebar-active-bg)] font-semibold text-[color:var(--sidebar-fg)] shadow-sm',
   itemIdle:
-    'border-[color:var(--sidebar-pill-border)] bg-[color:var(--sidebar-pill-bg)] font-medium text-[color:var(--sidebar-fg)] ' +
-    'hover:bg-[color:var(--sidebar-hover-bg)] hover:border-[color:var(--sidebar-active-border)]',
+    'border-transparent bg-transparent font-medium text-[color:var(--sidebar-fg)]/90 ' +
+    'hover:bg-[color:var(--sidebar-hover-bg)] hover:text-[color:var(--sidebar-fg)]',
   itemIcon: 'w-[var(--sidebar-icon-size)] h-[var(--sidebar-icon-size)] shrink-0',
   itemLabel: 'flex-1 min-w-0 truncate text-left',
 

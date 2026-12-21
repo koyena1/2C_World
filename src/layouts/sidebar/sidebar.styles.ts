@@ -53,8 +53,8 @@ export const sidebarStyles = {
   /* ---- Category Group (expanded) ---- */
   group: 'space-y-1',
   groupHeader:
-    'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold ' +
-    'uppercase tracking-[0.06em] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-white',
+    'w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-semibold ' +
+    'uppercase tracking-[0.04em] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-white',
   groupHeaderIdle:
     'text-[color:var(--sidebar-heading-fg)] hover:text-[color:var(--sidebar-fg)] hover:bg-[color:var(--sidebar-hover-bg)]',
   groupChevron: 'w-3.5 h-3.5 shrink-0 transition-transform duration-200',
@@ -80,7 +80,7 @@ export const sidebarStyles = {
 
   /* ---- Item (expanded) ---- */
   item:
-    'w-full flex items-center gap-2.5 h-[var(--sidebar-item-height)] px-2.5 rounded-[calc(var(--sidebar-radius)-2px)] border text-[13px] ' +
+    'w-full flex items-center gap-2.5 h-[var(--sidebar-item-height)] px-2.5 rounded-[calc(var(--sidebar-radius)-2px)] border text-[12.5px] ' +
     'cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-white',
   itemActive:
     'border-[color:var(--sidebar-active-border)] bg-[color:var(--sidebar-active-bg)] font-semibold text-[color:var(--sidebar-fg)] shadow-sm',
@@ -88,7 +88,7 @@ export const sidebarStyles = {
     'border-transparent bg-transparent font-medium text-[color:var(--sidebar-fg)]/90 ' +
     'hover:bg-[color:var(--sidebar-hover-bg)] hover:text-[color:var(--sidebar-fg)]',
   itemIcon: 'w-[var(--sidebar-icon-size)] h-[var(--sidebar-icon-size)] shrink-0',
-  itemLabel: 'flex-1 min-w-0 truncate text-left',
+  itemLabel: 'flex-1 min-w-0 text-left leading-snug',
 
   /* ---- Item (collapsed, icon-only) ---- */
   collapsedItem:

@@ -6,15 +6,20 @@ import { ThemeToggle } from '../components/common/ThemeToggle';
 import { SyncButton } from '../components/common/SyncButton';
 import { DashboardDateFilter } from '../modules/dashboard/command-center/DashboardDateFilter';
 import { useTheme } from '../hooks/useTheme';
+import { ProfileMenu } from './header/ProfileMenu';
 import { SIDEBAR_GROUPS } from './sidebar/sidebar.config';
 import { findItemForView } from './sidebar/sidebar.utils';
 
 interface AppHeaderProps {
   currentView: string;
+  /** Active role for the profile menu. */
+  role: string;
   /** Go to the dashboard (breadcrumb root). */
   onGoHome: () => void;
   /** Opens the navigation drawer (mobile only). */
   onOpenMenu?: () => void;
+  /** Called when the user logs out from the profile menu. */
+  onLogout?: () => void;
 }
 
 const ROOT_LABEL = '2COMS Connect';
@@ -23,7 +28,7 @@ const ROOT_LABEL = '2COMS Connect';
  * Top bar of the main area (it starts right after the sidebar):
  * breadcrumb on the left, theme toggle and profile menu on the right.
  */
-export const AppHeader: React.FC<AppHeaderProps> = ({ currentView, onGoHome, onOpenMenu }) => {
+export const AppHeader: React.FC<AppHeaderProps> = ({ currentView, role, onGoHome, onOpenMenu, onLogout }) => {
   const { isDark } = useTheme();
   const isDashboard = currentView === 'dashboard' || currentView === 'overview';
   const page = findItemForView(SIDEBAR_GROUPS, currentView)?.item.label ?? 'Dashboard';
@@ -47,6 +52,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ currentView, onGoHome, onO
         <SyncButton />
         {isDashboard && <DashboardDateFilter />}
         <ThemeToggle />
+        <ProfileMenu role={role} onLogout={onLogout} />
       </div>
     </header>
   );

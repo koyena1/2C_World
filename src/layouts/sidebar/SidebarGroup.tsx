@@ -29,8 +29,8 @@ export const SidebarGroup: React.FC<SidebarGroupProps> = ({ group, open, active 
         aria-current={active && !open ? 'page' : undefined}
         className={cn(s.groupHeader, s.groupHeaderIdle, active && !open && 'text-[color:var(--sidebar-fg)]')}
       >
-        <span className="flex items-center gap-1.5 min-w-0 truncate">
-          <span className="truncate">{group.title}</span>
+        <span className="flex items-center gap-1.5 min-w-0 text-left">
+          <span>{group.title}</span>
           {notify && !open && <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[color:var(--sidebar-dot)]" aria-hidden />}
         </span>
         <ChevronDown className={cn(s.groupChevron, open ? 'rotate-0' : '-rotate-90')} />

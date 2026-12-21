@@ -32,10 +32,13 @@ import {
   ArrowUpDown,
   SearchX,
   MapPin,
-  Briefcase
+  Briefcase,
+  Columns3
 } from 'lucide-react';
 import { Candidate, FilterOptions, JoiningStatus } from '../../types/onboarding';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { ExportCsvControl } from '../hr-ops/ExportCsvControl';
+import { Dropdown } from '../../components/ui/Dropdown';
 import { FilterDrawer } from './FilterDrawer';
 import { CandidatePreviewDrawer } from './CandidatePreviewDrawer';
 import { useTheme } from '../../hooks/useTheme';
@@ -127,35 +130,16 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
   const [sortBy, setSortBy] = useState<string>('doj_asc');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
-  const kd = useKpiDetail<'total' | 'yet' | 'kyc' | 'joined'>();
-  const kdDetail: KpiDetailData | null = kd.activeId
-    ? {
-        title: { total: 'Total Candidates', yet: 'Yet to Join', kyc: 'KYC Action Required', joined: 'Joined & Active' }[kd.activeId],
-        columns: [
-          { key: 'name', label: 'Candidate' },
-          { key: 'uid', label: 'User ID', className: 'font-mono whitespace-nowrap' },
-          { key: 'client', label: 'Client' },
-          { key: 'doj', label: 'Date of joining', className: 'whitespace-nowrap' },
-          { key: 'joining', label: 'Joining status' },
-          { key: 'kyc', label: 'KYC status' },
-        ],
-        rows: candidates
-          .filter((c) =>
-            kd.activeId === 'yet' ? c.joiningStatus === 'Yet to Join'
-            : kd.activeId === 'kyc' ? c.overallKycStatus === 'Pending Manual Review' || c.overallKycStatus === 'API Mismatch'
-            : kd.activeId === 'joined' ? c.joiningStatus === 'Joined'
-            : true
-          )
-          .map((c) => ({
-            name: `${c.firstName} ${c.lastName}`.trim(),
-            uid: c.userId,
-            client: c.clientName,
-            doj: c.dateOfJoining || '—',
-            joining: <StatusBadge type="joining" status={c.joiningStatus} size="sm" />,
-            kyc: <StatusBadge type="kyc" status={c.overallKycStatus} size="sm" />,
-          })),
-      }
-    : null;
+  const [visibleColumns, setVisibleColumns] = useState({
+    userId: true,
+    companyBranch: true,
+    departmentRole: true,
+    kycSummary: true,
+    pennyTest: true,
+    joiningStatus: true,
+    interviewJoining: false,
+    sourcingInfo: false,
+  });
 
   // Reset page when filters or tabs change
   useEffect(() => {
@@ -240,7 +224,9 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
       if (activeTab === 'kyc_pending' && cand.overallKycStatus !== 'Pending Manual Review' && cand.overallKycStatus !== 'API Mismatch') return false;
       if (activeTab === 'joined' && cand.joiningStatus !== 'Joined') return false;
       if (activeTab === 'verifying' && cand.joiningStatus !== 'Verification In Progress') return false;
-      if (activeTab === 'deferred' && cand.joiningStatus !== 'Deferred' && cand.joiningStatus !== 'Dropout') return false;
+      if (activeTab === 'offer_accepted' && cand.joiningStatus !== 'Offer Accepted') return false;
+      if (activeTab === 'not_joined' && cand.joiningStatus !== 'Deferred' && cand.joiningStatus !== 'Dropout') return false;
+      if (activeTab === 'offer_cancelled' && cand.joiningStatus !== 'Offer Dropped') return false;
 
       // 2. Smart Unified Keyword Search (Name, User ID, Email, Phone, Client Name, Client Code, Old Employee ID, Aadhaar, PAN)
       if (filters.searchQuery && filters.searchQuery.trim()) {
@@ -675,12 +661,10 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
       <PageBody>
 
       <>
-          {/* Quick Metrics Strip */}
+          {/* Quick Metrics Strip (non-clickable) */}
           <div className="cc-grid grid-cols-2 lg:grid-cols-4">
-            <KpiCard onClick={() => kd.toggle('total')} active={kd.isActive('total')} label="Total Candidates" value={candidates.length} detail="Live pool" trend={totalCandidatesTrend(candidates)} icon={Users} tone="info" />
+            <KpiCard label="Total Candidates" value={candidates.length} detail="Live pool" trend={totalCandidatesTrend(candidates)} icon={Users} tone="info" />
             <KpiCard
-              onClick={() => kd.toggle('yet')}
-              active={kd.isActive('yet')}
               label="Yet to Join"
               value={candidates.filter((c) => c.joiningStatus === 'Yet to Join').length}
               detail="Upcoming joiners"
@@ -689,8 +673,6 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
               tone="warn"
             />
             <KpiCard
-              onClick={() => kd.toggle('kyc')}
-              active={kd.isActive('kyc')}
               label="KYC Action Required"
               value={candidates.filter((c) => c.overallKycStatus === 'Pending Manual Review' || c.overallKycStatus === 'API Mismatch').length}
               detail="Manual review / API mismatch"
@@ -699,8 +681,6 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
               tone="bad"
             />
             <KpiCard
-              onClick={() => kd.toggle('joined')}
-              active={kd.isActive('joined')}
               label="Joined & Active"
               value={candidates.filter((c) => c.joiningStatus === 'Joined').length}
               detail="Completed onboarding"
@@ -709,7 +689,6 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
               tone="good"
             />
           </div>
-          <KpiDetailPanel detail={kdDetail} onClose={kd.close} />
 
           {/* ========================================================================= */}
           {/* PRIMARY FILTER TOOLBAR & SMART SEARCH                                      */}
@@ -774,24 +753,6 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                       {loc.split(' - ')[0]}
                     </option>
                   ))}
-                </SelectMenu>
-
-                {/* Joining Status Filter */}
-                <SelectMenu
-                  value={filters.joiningStatus}
-                  onChange={(e) => setFilters({ ...filters, joiningStatus: e.target.value })}
-                  className={`py-2 px-2.5 text-xs rounded-lg border font-medium ${
-                    isDark ? 'bg-slate-950 border-slate-750 text-slate-200' : 'bg-white border-slate-200 text-slate-700 shadow-2xs'
-                  } w-full sm:w-auto sm:max-w-[150px] truncate`}
-                >
-                  <option value="">All Statuses</option>
-                  <option value="Yet to Join">Yet to Join</option>
-                  <option value="Verification In Progress">Verifying</option>
-                  <option value="Joined">Joined</option>
-                  <option value="Offer Accepted">Offer Accepted</option>
-                  <option value="Deferred">Deferred</option>
-                  <option value="Dropout">Dropout</option>
-                  <option value="Offer Dropped">Offer Dropped</option>
                 </SelectMenu>
 
                 {/* Expandable "More Filters" Accordion Toggle Button */}
@@ -1176,26 +1137,40 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
             )}
 
             {/* Tab Milestones */}
-            <div className={`flex items-center justify-between gap-3 border-t pt-1 text-xs ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
-              <CategoryTabs
-                value={activeTab}
-                onChange={setActiveTab}
-                tabs={[
-                  { value: 'all', label: 'All Candidates', count: candidates.length },
-                  { value: 'yet_to_join', label: 'Yet to Join', count: candidates.filter(c => c.joiningStatus === 'Yet to Join').length },
-                  { value: 'kyc_pending', label: 'KYC Action', count: candidates.filter(c => c.overallKycStatus === 'Pending Manual Review' || c.overallKycStatus === 'API Mismatch').length },
-                  { value: 'verifying', label: 'Verifying', count: candidates.filter(c => c.joiningStatus === 'Verification In Progress').length },
-                  { value: 'joined', label: 'Joined', count: candidates.filter(c => c.joiningStatus === 'Joined').length },
-                  { value: 'deferred', label: 'Deferred / Dropout', count: candidates.filter(c => c.joiningStatus === 'Deferred' || c.joiningStatus === 'Dropout').length },
-                ]}
-              />
-
-              {/* Matching records pill */}
-              <div className={`text-[11px] pl-3 hidden lg:block whitespace-nowrap font-medium ${
-                isDark ? 'text-slate-400' : 'text-slate-500'
-              }`}>
-                Showing {filteredCandidates.length} of {candidates.length} candidate records
-              </div>
+            <div className={`flex flex-wrap items-center gap-2.5 pt-2.5 border-t text-xs ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+              {[
+                { value: 'all', label: 'All Candidates', count: candidates.length, showBadge: true },
+                { value: 'yet_to_join', label: 'Yet to Join', count: candidates.filter(c => c.joiningStatus === 'Yet to Join').length, showBadge: true },
+                { value: 'kyc_pending', label: 'KYC Action', count: candidates.filter(c => c.overallKycStatus === 'Pending Manual Review' || c.overallKycStatus === 'API Mismatch').length, showBadge: true },
+                { value: 'verifying', label: 'Verifying', count: candidates.filter(c => c.joiningStatus === 'Verification In Progress').length, showBadge: true },
+                { value: 'joined', label: 'Joined', count: candidates.filter(c => c.joiningStatus === 'Joined').length, showBadge: true },
+                { value: 'offer_accepted', label: 'Offer Accepted', count: 0, showBadge: false },
+                { value: 'not_joined', label: 'Not Joined', count: 0, showBadge: false },
+                { value: 'offer_cancelled', label: 'Offer Cancelled', count: 0, showBadge: false },
+              ].map((tab) => {
+                const isActive = activeTab === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setActiveTab(tab.value)}
+                    className={`relative px-3.5 py-1.5 rounded-full border text-xs transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#1642c7] border-[#1642c7] text-white font-semibold shadow-xs'
+                        : isDark
+                          ? 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800 font-medium'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 font-medium shadow-2xs'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.showBadge && tab.count > 0 && (
+                      <span className="absolute -top-2 -right-1.5 min-w-[1.25rem] h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* ========================================================================= */}
@@ -1374,57 +1349,89 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
           )}
 
           {/* ========================================================================= */}
-          {/* SORTING, ROWS PER PAGE & TABLE CONTROLS BAR                                */}
+          {/* SORTING, COLUMN SELECTOR & EXPORT CONTROLS BAR                            */}
           {/* ========================================================================= */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <PaginationSummary page={safePage} total={sortedCandidates.length} pageSize={effectivePageSize} itemLabel="candidates" />
 
-            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 sm:flex-wrap w-full sm:w-auto">
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
+              <span className={`hidden sm:inline text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                Sort:
+              </span>
+
+              {/* Column Selector Dropdown */}
+              <Dropdown
+                label="Table columns"
+                align="right"
+                panelClassName="w-56 p-2"
+                trigger={({ ref, ...triggerProps }) => (
+                  <button
+                    ref={ref}
+                    type="button"
+                    className={`inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-md border text-xs font-medium cursor-pointer transition-colors ${
+                      isDark
+                        ? 'bg-slate-900 border-slate-750 text-slate-200 hover:bg-slate-800'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs'
+                    }`}
+                    {...triggerProps}
+                  >
+                    <span>Column</span>
+                    <Columns3 className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                )}
+              >
+                <div className="space-y-1">
+                  <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[color:var(--popover-muted)]">
+                    Visible Columns
+                  </p>
+                  {(
+                    [
+                      { key: 'userId', label: 'User ID' },
+                      { key: 'companyBranch', label: 'Company & Branch' },
+                      { key: 'departmentRole', label: 'Department & Role' },
+                      { key: 'kycSummary', label: 'KYC Summary (A / P / B / U)' },
+                      { key: 'pennyTest', label: '₹1 Penny Test' },
+                      { key: 'joiningStatus', label: 'Joining Status' },
+                      { key: 'interviewJoining', label: 'Interview / Joining' },
+                      { key: 'sourcingInfo', label: 'Sourcing Info' },
+                    ] as const
+                  ).map((col) => (
+                    <label
+                      key={col.key}
+                      className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={visibleColumns[col.key]}
+                        onChange={(e) =>
+                          setVisibleColumns((prev) => ({ ...prev, [col.key]: e.target.checked }))
+                        }
+                        className="w-3.5 h-3.5 rounded text-sky-600 focus:ring-sky-500 cursor-pointer"
+                      />
+                      <span>{col.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </Dropdown>
+
               {/* Sort By Dropdown */}
-              <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-none">
-                <span className={`hidden sm:inline text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Sort:
-                </span>
-                <SelectMenu
-                  aria-label="Sort candidates"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className={`py-1 px-2 rounded-md border text-xs font-medium w-full sm:w-auto ${
-                    isDark ? 'bg-slate-900 border-slate-750 text-slate-200' : 'bg-white border-slate-200 text-slate-700 shadow-2xs'
-                  }`}
-                >
-                  <option value="doj_asc">Joining Date (Earliest)</option>
-                  <option value="doj_desc">Joining Date (Latest)</option>
-                  <option value="name_asc">Candidate Name (A-Z)</option>
-                  <option value="name_desc">Candidate Name (Z-A)</option>
-                  <option value="reg_desc">Registration Date (Newest)</option>
-                  <option value="completion_desc">Completion % (Highest)</option>
-                </SelectMenu>
-              </div>
+              <SelectMenu
+                aria-label="Sort candidates"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className={`py-1.5 px-2.5 rounded-md border text-xs font-medium ${
+                  isDark ? 'bg-slate-900 border-slate-750 text-slate-200' : 'bg-white border-slate-200 text-slate-700 shadow-2xs'
+                }`}
+              >
+                <option value="doj_asc">Joining Date (Earliest)</option>
+                <option value="doj_desc">Joining Date (Latest)</option>
+                <option value="name_asc">Candidate Name (A-Z)</option>
+                <option value="name_desc">Candidate Name (Z-A)</option>
+                <option value="reg_desc">Registration Date (Newest)</option>
+                <option value="completion_desc">Completion % (Highest)</option>
+              </SelectMenu>
 
-              {/* Rows Per Page Dropdown */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className={`hidden sm:inline text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Rows:
-                </span>
-                <SelectMenu
-                  aria-label="Rows per page"
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  className={`py-1 px-2 rounded-md border text-xs font-mono font-medium ${
-                    isDark ? 'bg-slate-900 border-slate-750 text-slate-200' : 'bg-white border-slate-200 text-slate-700 shadow-2xs'
-                  }`}
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                </SelectMenu>
-              </div>
-
-              <PaginationControls page={safePage} totalPages={totalPages} onPageChange={setCurrentPage} mobileIndicator />
+              <ExportCsvControl candidates={filteredCandidates} onDone={showToast} />
             </div>
           </div>
 
@@ -1647,15 +1654,15 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                       </button>
                     </th>
                     <th className="py-3 px-3 w-12 text-center">Actions</th>
-                    <th className="py-3 px-3">User ID</th>
                     <th className="py-3 px-3">Candidate Details</th>
-                    <th className="py-3 px-3">Company & Branch</th>
-                    <th className="py-3 px-3">Department & Role</th>
-                    <th className="py-3 px-3">KYC Summary (A / P / B / U)</th>
-                    <th className="py-3 px-3">₹1 Penny Test</th>
-                    <th className="py-3 px-3">Joining Status</th>
-                    <th className="py-3 px-3">Interview / Joining</th>
-                    <th className="py-3 px-3">Sourcing Info</th>
+                    {visibleColumns.userId && <th className="py-3 px-3">User ID</th>}
+                    {visibleColumns.companyBranch && <th className="py-3 px-3">Company &amp; Branch</th>}
+                    {visibleColumns.departmentRole && <th className="py-3 px-3">Department &amp; Role</th>}
+                    {visibleColumns.kycSummary && <th className="py-3 px-3">KYC Summary (A / P / B / U)</th>}
+                    {visibleColumns.pennyTest && <th className="py-3 px-3">₹1 Penny Test</th>}
+                    {visibleColumns.joiningStatus && <th className="py-3 px-3">Joining Status</th>}
+                    {visibleColumns.interviewJoining && <th className="py-3 px-3">Interview / Joining</th>}
+                    {visibleColumns.sourcingInfo && <th className="py-3 px-3">Sourcing Info</th>}
                   </tr>
                 </thead>
 
@@ -1727,20 +1734,6 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                             </button>
                           </td>
 
-                          {/* User ID & Old Emp ID */}
-                          <td className="py-3 px-3 font-mono whitespace-nowrap">
-                            <div className={`font-semibold ${isDark ? 'text-sky-400' : 'text-slate-900'}`}>
-                              {candidate.userId}
-                            </div>
-                            {candidate.oldEmployeeId && (
-                              <span className={`text-[10px] px-1.5 py-0.2 rounded border block mt-0.5 w-fit ${
-                                isDark ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-slate-100 text-slate-600 border-slate-200'
-                              }`}>
-                                Old: {candidate.oldEmployeeId}
-                              </span>
-                            )}
-                          </td>
-
                           {/* Candidate Name & Contact */}
                           <td className="py-3 px-3">
                             <div className="flex items-center gap-2">
@@ -1760,116 +1753,146 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                             </div>
                           </td>
 
+                          {/* User ID & Old Emp ID */}
+                          {visibleColumns.userId && (
+                            <td className="py-3 px-3 font-mono whitespace-nowrap">
+                              <div className={`font-semibold ${isDark ? 'text-sky-400' : 'text-slate-900'}`}>
+                                {candidate.userId}
+                              </div>
+                              {candidate.oldEmployeeId && (
+                                <span className={`text-[10px] px-1.5 py-0.2 rounded border block mt-0.5 w-fit ${
+                                  isDark ? 'bg-slate-800 text-slate-300 border-slate-700' : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}>
+                                  Old: {candidate.oldEmployeeId}
+                                </span>
+                              )}
+                            </td>
+                          )}
+
                           {/* Company & Branch */}
-                          <td className="py-3 px-3">
-                            <div className={`font-medium truncate max-w-[170px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                              {candidate.clientName}
-                            </div>
-                            <div className={`text-[11px] truncate max-w-[170px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                              {candidate.branchName || candidate.workLocation}
-                            </div>
-                          </td>
+                          {visibleColumns.companyBranch && (
+                            <td className="py-3 px-3">
+                              <div className={`font-medium truncate max-w-[170px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                                {candidate.clientName}
+                              </div>
+                              <div className={`text-[11px] truncate max-w-[170px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {candidate.branchName || candidate.workLocation}
+                              </div>
+                            </td>
+                          )}
 
                           {/* Department & Role */}
-                          <td className="py-3 px-3">
-                            <div className={`font-medium truncate max-w-[170px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                              {candidate.designation}
-                            </div>
-                            <div className={`text-[11px] truncate max-w-[170px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                              {candidate.department}
-                            </div>
-                          </td>
+                          {visibleColumns.departmentRole && (
+                            <td className="py-3 px-3">
+                              <div className={`font-medium truncate max-w-[170px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                                {candidate.designation}
+                              </div>
+                              <div className={`text-[11px] truncate max-w-[170px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {candidate.department}
+                              </div>
+                            </td>
+                          )}
 
                           {/* KYC Summary - 4 Indicators A, P, B, U */}
-                          <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
-                            <div 
-                              onClick={() => onOpenKycWorkspace(candidate)}
-                              className={`group inline-flex items-center gap-1.5 p-1 rounded cursor-pointer transition-colors ${
-                                isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
-                              }`}
-                              title="Click to inspect documents in KYC Desk"
-                            >
-                              <div className="flex items-center gap-1 font-mono text-[10px] font-bold">
-                                <span 
-                                  className={`w-4 h-4 rounded flex items-center justify-center ${
-                                    aadhaarRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                                    aadhaarRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                                    aadhaarRec?.status === 'API Mismatch' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 
-                                    (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
-                                  }`} 
-                                  title={`Aadhaar: ${aadhaarRec?.status || 'Not Started'}`}
-                                >
-                                  A
-                                </span>
-                                <span 
-                                  className={`w-4 h-4 rounded flex items-center justify-center ${
-                                    panRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                                    panRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                                    panRec?.status === 'API Mismatch' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 
-                                    (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
-                                  }`} 
-                                  title={`PAN: ${panRec?.status || 'Not Started'}`}
-                                >
-                                  P
-                                </span>
-                                <span 
-                                  className={`w-4 h-4 rounded flex items-center justify-center ${
-                                    bankRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                                    bankRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                                    bankRec?.status === 'Rejected' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 
-                                    (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
-                                  }`} 
-                                  title={`Bank: ${bankRec?.status || 'Not Started'}`}
-                                >
-                                  B
-                                </span>
-                                <span 
-                                  className={`w-4 h-4 rounded flex items-center justify-center ${
-                                    uanRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                                    uanRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                                    uanRec?.status === 'Skipped' ? (isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-700') : 
-                                    (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
-                                  }`} 
-                                  title={`UAN: ${uanRec?.status || 'Not Started'}`}
-                                >
-                                  U
+                          {visibleColumns.kycSummary && (
+                            <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                              <div 
+                                onClick={() => onOpenKycWorkspace(candidate)}
+                                className={`group inline-flex items-center gap-1.5 p-1 rounded cursor-pointer transition-colors ${
+                                  isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
+                                }`}
+                                title="Click to inspect documents in KYC Desk"
+                              >
+                                <div className="flex items-center gap-1 font-mono text-[10px] font-bold">
+                                  <span 
+                                    className={`w-4 h-4 rounded flex items-center justify-center ${
+                                      aadhaarRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                                      aadhaarRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                                      aadhaarRec?.status === 'API Mismatch' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 
+                                      (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
+                                    }`} 
+                                    title={`Aadhaar: ${aadhaarRec?.status || 'Not Started'}`}
+                                  >
+                                    A
+                                  </span>
+                                  <span 
+                                    className={`w-4 h-4 rounded flex items-center justify-center ${
+                                      panRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                                      panRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                                      panRec?.status === 'API Mismatch' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 
+                                      (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
+                                    }`} 
+                                    title={`PAN: ${panRec?.status || 'Not Started'}`}
+                                  >
+                                    P
+                                  </span>
+                                  <span 
+                                    className={`w-4 h-4 rounded flex items-center justify-center ${
+                                      bankRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                                      bankRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                                      bankRec?.status === 'Rejected' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 
+                                      (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
+                                    }`} 
+                                    title={`Bank: ${bankRec?.status || 'Not Started'}`}
+                                  >
+                                    B
+                                  </span>
+                                  <span 
+                                    className={`w-4 h-4 rounded flex items-center justify-center ${
+                                      uanRec?.status === 'Verified' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                                      uanRec?.status === 'Pending Manual Review' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                                      uanRec?.status === 'Skipped' ? (isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-700') : 
+                                      (isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-100 text-slate-500')
+                                    }`} 
+                                    title={`UAN: ${uanRec?.status || 'Not Started'}`}
+                                  >
+                                    U
+                                  </span>
+                                </div>
+                                <span className={`text-[10px] ${isDark ? 'text-slate-400 group-hover:text-slate-200' : 'text-slate-400 group-hover:text-slate-700'}`}>
+                                  · KYC
                                 </span>
                               </div>
-                              <span className={`text-[10px] ${isDark ? 'text-slate-400 group-hover:text-slate-200' : 'text-slate-400 group-hover:text-slate-700'}`}>
-                                · KYC
-                              </span>
-                            </div>
-                          </td>
+                            </td>
+                          )}
 
                           {/* ₹1 Penny Test Status */}
-                          <td className="py-3 px-3 whitespace-nowrap">
-                            <StatusBadge type="penny" status={candidate.pennyTestStatus} size="sm" />
-                          </td>
+                          {visibleColumns.pennyTest && (
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <StatusBadge type="penny" status={candidate.pennyTestStatus} size="sm" />
+                            </td>
+                          )}
 
                           {/* Joining Status */}
-                          <td className="py-3 px-3 whitespace-nowrap">
-                            <StatusBadge type="joining" status={candidate.joiningStatus} size="sm" />
-                          </td>
+                          {visibleColumns.joiningStatus && (
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <StatusBadge type="joining" status={candidate.joiningStatus} size="sm" />
+                            </td>
+                          )}
 
                           {/* DOJ & Registration */}
-                          <td className="py-3 px-3 font-mono whitespace-nowrap">
-                            <div className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                              {candidate.dateOfJoining}
-                            </div>
-                            <div className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                              Reg: {candidate.registrationDate}
-                            </div>
-                          </td>
+                          {visibleColumns.interviewJoining && (
+                            <td className="py-3 px-3 font-mono whitespace-nowrap">
+                              <div className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                                {candidate.dateOfJoining}
+                              </div>
+                              <div className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                Reg: {candidate.registrationDate}
+                              </div>
+                            </td>
+                          )}
 
                           {/* Recruiter / Source */}
-                          <td className="py-3 px-3">
-                            <div className={`font-medium ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                              {candidate.recruiterName}
-                            </div>
-                            <div className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                              {candidate.source}
-                            </div>
-                          </td>
+                          {visibleColumns.sourcingInfo && (
+                            <td className="py-3 px-3">
+                              <div className={`font-medium ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                                {candidate.recruiterName}
+                              </div>
+                              <div className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                {candidate.source}
+                              </div>
+                            </td>
+                          )}
 
                         </tr>
                       );
@@ -1878,6 +1901,31 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                 </tbody>
               </table>
             </div>
+          </div>
+
+          {/* Bottom-right Rows & Pagination Bar */}
+          <div className="flex items-center justify-end gap-3 text-xs pt-1">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className={`text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                Rows:
+              </span>
+              <SelectMenu
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className={`py-1 px-2 rounded-md border text-xs font-mono font-medium ${
+                  isDark ? 'bg-slate-900 border-slate-750 text-slate-200' : 'bg-white border-slate-200 text-slate-700 shadow-2xs'
+                }`}
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </SelectMenu>
+            </div>
+            <PaginationControls page={safePage} totalPages={totalPages} onPageChange={setCurrentPage} mobileIndicator />
           </div>
 
           {/* Quick Preview Slide-out Drawer */}

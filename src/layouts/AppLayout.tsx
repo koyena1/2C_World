@@ -16,6 +16,8 @@ interface AppLayoutProps {
   notifications: SidebarNotifications;
   /** Global overlays (toast, modals) rendered after the main layout. */
   overlays?: React.ReactNode;
+  /** Called when the user logs out from the header profile menu. */
+  onLogout?: () => void;
   children: React.ReactNode;
 }
 
@@ -38,6 +40,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   activeRole,
   notifications,
   overlays,
+  onLogout,
   children,
 }) => {
   const { isDark } = useTheme();
@@ -78,8 +81,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       <div className="flex-1 min-w-0 flex flex-col">
         <AppHeader
           currentView={currentView}
+          role={activeRole}
           onGoHome={() => onNavigate('dashboard')}
           onOpenMenu={() => setNavOpen(true)}
+          onLogout={onLogout}
         />
         <main className="app-page flex-1 min-w-0 overflow-y-auto flex flex-col">{children}</main>
       </div>

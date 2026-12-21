@@ -183,3 +183,24 @@
 .cc-progress-hover .cc-track { transition: transform 220ms var(--cc-ease), box-shadow 220ms ease; transform-origin: center; }
 .cc-progress-hover:hover .cc-track { transform: scaleY(1.5); box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 10%, transparent); }
 .cc-progress-hover:hover .cc-track > div { filter: brightness(1.1); }
+
+/* Login hero spheres: minimal, slow orbital rotation */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cc-sphere-orbit {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  @keyframes cc-sphere-drift {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    50% { transform: translate3d(16px, -18px, 0) rotate(14deg) scale(1.03); }
+  }
+  .cc-sphere-orbit {
+    animation: cc-sphere-orbit 14s linear infinite;
+  }
+  .cc-sphere-orbit-reverse {
+    animation: cc-sphere-orbit 18s linear infinite reverse;
+  }
+  .cc-sphere-drift {
+    animation: cc-sphere-drift 5.5s ease-in-out infinite;
+  }
+}

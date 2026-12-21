@@ -55,11 +55,13 @@ import { pathForView, viewFromPath } from './routes';
 import { canOpenView, DEFAULT_ROLE, type AppRole } from './modules/hr-ops/hrOps.config';
 import { computeKpis } from './modules/dashboard/dashboard.metrics';
 import { DashboardDateProvider } from './modules/dashboard/DashboardDateContext';
+import { LoginPage } from './modules/auth/LoginPage';
 import { hrOpsCounts } from './modules/dashboard/command-center/HrOpsExtras';
 
 function AppContent() {
   // The app always runs as Admin (there is no role selector, and a role saved earlier in the browser is ignored).
   const [activeRole] = useState<AppRole>(DEFAULT_ROLE);
+  const [isLoggedOut, setIsLoggedOut] = useState<boolean>(false);
 
   // Navigation state, opened from the browser URL (deep links) and kept in sync with it.
   const [currentView, setCurrentView] = useState<string>(() => {
@@ -141,6 +143,10 @@ function AppContent() {
     attendanceRegularization: hrOps.regularizations,
   };
 
+  if (isLoggedOut) {
+    return <LoginPage onAuthenticated={() => setIsLoggedOut(false)} />;
+  }
+
   return (
     <RoleProvider role={activeRole}>
     <DashboardDateProvider>
@@ -149,6 +155,7 @@ function AppContent() {
       onNavigate={handleSidebarNavigate}
       activeRole={activeRole}
       notifications={notifications}
+      onLogout={() => setIsLoggedOut(true)}
       overlays={
         <>
           {/* Global Toast Notification */}

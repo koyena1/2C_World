@@ -1,18 +1,91 @@
-import React from 'react';
-import { CalendarClock, ChevronRight } from 'lucide-react';
-import type { JoiningEntry, JoiningOverview as JoiningOverviewData } from '../dashboard.metrics';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Calendar, ChevronRight } from 'lucide-react';
+import type { Candidate } from '../../../types/onboarding';
+import { computeJoiningOverview, type JoiningEntry } from '../dashboard.metrics';
 import { Avatar } from '../../../components/ui/Avatar';
-import { CategoryTabs } from '../../../components/page/CategoryTabs';
+import { atRangeEnd } from '../../../utils/candidateTrends';
+import { cn } from '../../../utils/cn';
+import { presetRange, rangeLabel, type DateRange, type RangePreset } from '../dateRange';
+import { RangeCalendar } from './DateRangeFilter';
 import { Chip, EmptyNote, SectionCard } from './shared';
 
 interface JoiningOverviewProps {
-  data: JoiningOverviewData;
+  /** Candidates after the dashboard's Client / Recruiter / source filters; this card applies its own period. */
+  candidates: Candidate[];
   onOpenCandidate: (candidateId: string) => void;
-  /** Label of the dashboard's date filter ("Today", "Last 7 Days", a custom range ...). */
-  periodLabel: string;
 }
 
-const ROW_LIMIT = 8;
+const QUICK: Array<{ id: Exclude<RangePreset, 'custom'>; label: string }> = [
+  { id: 'today', label: 'Today' },
+  { id: 'last7', label: 'Last 7 Days' },
+  { id: 'last30', label: 'Last 30 Days' },
+];
+
+/** Today / Last 7 Days / Last 30 Days pills plus a calendar button for a custom range. */
+const PeriodFilter: React.FC<{ preset: RangePreset; range: DateRange; onChange: (p: RangePreset, r: DateRange) => void }> = ({ preset, range, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const pill = (active: boolean) =>
+    cn(
+      'h-8 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap',
+      active
+        ? 'bg-[color:var(--cc-accent)] border-[color:var(--cc-accent)] text-white'
+        : 'bg-[color:var(--cc-card-bg)] border-[color:var(--cc-card-border)] cc-text hover:bg-[color:var(--cc-accent-soft)]'
+    );
+
+  return (
+    <div ref={rootRef} className="relative flex items-center gap-1.5 flex-wrap">
+      {QUICK.map((q) => (
+        <button key={q.id} type="button" aria-pressed={preset === q.id} onClick={() => onChange(q.id, presetRange(q.id))} className={pill(preset === q.id)}>
+          {q.label}
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-pressed={preset === 'custom'}
+        title={preset === 'custom' ? rangeLabel(preset, range) : 'Choose custom dates'}
+        aria-label={preset === 'custom' ? `Custom dates: ${rangeLabel(preset, range)}` : 'Choose custom dates'}
+        className={cn(pill(preset === 'custom'), 'inline-flex items-center gap-1.5', preset !== 'custom' && '!px-2')}
+      >
+        <Calendar className="w-4 h-4" aria-hidden />
+        {preset === 'custom' && <span>{rangeLabel(preset, range)}</span>}
+      </button>
+
+      {open && (
+        <div role="dialog" aria-label="Custom date range" className="cc-card absolute right-0 top-full mt-1.5 z-50 w-[19rem] max-w-[calc(100vw-2rem)] p-1.5 shadow-lg">
+          <RangeCalendar
+            initial={preset === 'custom' ? range : { from: '', to: '' }}
+            onApply={(r) => {
+              onChange('custom', r);
+              setOpen(false);
+            }}
+            onCancel={() => setOpen(false)}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
 
 const formatDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -32,35 +105,37 @@ const Readiness: React.FC<{ entry: JoiningEntry }> = ({ entry }) =>
 const COLS = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_7.5rem_5.5rem_1rem]';
 
 /** Today's and the next 7 days' joiners with a readiness flag: the HR daily-ops list. */
-export const JoiningOverview: React.FC<JoiningOverviewProps> = ({ data, onOpenCandidate, periodLabel }) => {
-  const list = data.inRange;
-  const rows = list.slice(0, ROW_LIMIT);
-  const hidden = list.length - rows.length;
+export const JoiningOverview: React.FC<JoiningOverviewProps> = ({ candidates, onOpenCandidate }) => {
+  const [preset, setPreset] = useState<RangePreset>('today');
+  const [range, setRange] = useState<DateRange>(() => presetRange('today'));
+  const periodLabel = rangeLabel(preset, range);
+  // Status as of the period's last day, joiners whose joining date falls inside the period.
+  const list = useMemo(() => computeJoiningOverview(atRangeEnd(candidates, range.to), range).inRange, [candidates, range]);
+  const rows = list;
 
   return (
     <SectionCard
       title="Upcoming Joinings & Readiness"
       subtitle="Joiners in the selected period with readiness status"
-      className="order-2 xl:order-none"
+      className="order-2 xl:order-none xl:col-span-8 h-full"
       action={
-        <span className="tone-warn tone-chip w-8 h-8 rounded-lg flex items-center justify-center shrink-0" aria-hidden>
-          <CalendarClock className="w-4 h-4" />
-        </span>
+        <PeriodFilter
+          preset={preset}
+          range={range}
+          onChange={(p, r) => {
+            setPreset(p);
+            setRange(r);
+          }}
+        />
       }
     >
-      <CategoryTabs
-        className="-mt-2 mb-1 -mx-1"
-        value="period"
-        onChange={() => undefined}
-        tabs={[{ value: 'period', label: periodLabel, count: list.length }]}
-      />
 
       {rows.length === 0 ? (
         <EmptyNote>{`No joinings for ${periodLabel === 'Today' ? 'today' : 'the selected period'}.`}</EmptyNote>
       ) : (
-        <>
-          {/* column labels (tablet / desktop) */}
-          <div className={`hidden md:grid ${COLS} gap-3 px-2 py-1.5 rounded-lg bg-[color:var(--cc-row-hover)] cc-muted text-[11px] font-semibold uppercase tracking-wider`}>
+        <div className="max-h-[15.5rem] overflow-y-auto overscroll-contain -mx-1 px-1" tabIndex={0} aria-label="Upcoming joinings">
+          {/* column labels (tablet / desktop), stay visible while the rows scroll */}
+          <div className={`hidden md:grid ${COLS} gap-3 px-2 py-1.5 rounded-lg bg-[color:var(--cc-row-hover)] cc-muted text-[11px] font-semibold uppercase tracking-wider sticky top-0 z-[1] backdrop-blur-sm`}>
             <span>Candidate</span>
             <span>Client</span>
             <span>Designation</span>
@@ -108,13 +183,7 @@ export const JoiningOverview: React.FC<JoiningOverviewProps> = ({ data, onOpenCa
             })}
           </ul>
 
-          {hidden > 0 && (
-            <p className="cc-muted text-[11px] mt-3 px-2">
-              +{hidden} more in this list.{' '}
-              Open the Candidate Directory for the full list.
-            </p>
-          )}
-        </>
+        </div>
       )}
     </SectionCard>
   );

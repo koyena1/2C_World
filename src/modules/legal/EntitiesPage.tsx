@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { useRole } from '../../context/RoleContext';
 import { useClientData } from '../clients/clientStore';
 import { ActionBtn, ConfirmDialog, EmptyRow, exportRowsCsv, FilterBar, formatDate, KpiGrid, PagerBar, RowActions, SearchBox, SidePanel, usePaging } from '../clients/ClientUi';
@@ -234,6 +235,7 @@ export const EntitiesPage: React.FC = () => {
         subtitle="Entity & Tax IDs: legal entities with PAN, TAN, CIN and state-wise GSTINs"
         actions={
           <>
+            <AccessSection view="legal-entities" id="entities-export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -247,22 +249,28 @@ export const EntitiesPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             {canManage && (
+              <AccessSection view="legal-entities" id="entities-add">
               <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
                 <Plus className="w-3.5 h-3.5" /> Add Legal Entity
               </button>
+              </AccessSection>
             )}
           </>
         }
       />
       <PageBody>
+        <AccessSection view="legal-entities" id="entities-kpis">
         <KpiGrid>
           <KpiCard label="Legal entities" value={String(data.entities.length)} detail={`${data.entities.length - activeEntities} inactive`} icon={Building} tone="info" />
           <KpiCard label="Active entities" value={String(activeEntities)} detail="Can raise invoices" icon={CheckCircle2} tone="good" onClick={() => setStatus('Active')} active={status === 'Active'} />
           <KpiCard label="Active GSTINs" value={String(activeGstins)} detail={`${statesCovered} states covered`} icon={FileBadge} tone="violet" />
           <KpiCard label="SEZ / STPI entities" value={String(zoneEntities)} detail="Special tax treatment" icon={ShieldCheck} tone="warn" onClick={() => setFlag(flag === 'sez' ? 'all' : 'sez')} active={flag === 'sez'} />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="legal-entities" id="entities-table">
         <SectionCard title="Entity & Tax IDs" subtitle="Register legal entities and manage their GST registrations state by state">
           <FilterBar className="lg:grid-cols-4">
             <SearchBox value={search} onChange={setSearch} placeholder="Search name, PAN, TAN, CIN or GSTIN" />
@@ -376,6 +384,7 @@ export const EntitiesPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="legal entities" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <EntityDialog entity={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} />}

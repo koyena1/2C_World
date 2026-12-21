@@ -1,16 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   AlertTriangle,
   CalendarClock,
-  ClipboardCheck,
-  ClipboardList,
   FileClock,
-  Hourglass,
-  LogOut,
-  Scale,
-  ShieldCheck,
+  ShieldAlert,
   UserCheck,
-  Users,
+  UserPlus,
   type LucideIcon,
 } from 'lucide-react';
 import { AnimatedValue } from '../../../components/page/AnimatedValue';
@@ -20,17 +15,15 @@ import { useKpiDetail } from '../../../hooks/useKpiDetail';
 import type { Candidate } from '../../../types/onboarding';
 import { buildOverviewDetail, type OverviewTileId } from './overviewDetails';
 import type { TrendInput } from '../../../utils/trends';
-import { accessFor, type FeatureId } from '../../hr-ops/hrOps.config';
-import { UPCOMING_WINDOW_LABEL, type CommandCenterKpis, type PendingActionMetric } from '../dashboard.metrics';
-import { hrOpsCounts, type OpsScope } from './HrOpsExtras';
-import { CompactToggle, SectionCard } from './shared';
+import { type CommandCenterKpis, type PendingActionMetric } from '../dashboard.metrics';
+import type { OpsScope } from './HrOpsExtras';
 
 interface OperationalOverviewProps {
   kpis: CommandCenterKpis;
   trends: { total?: TrendInput; joined?: TrendInput; kycVerified?: TrendInput; pendingOffers?: TrendInput; blockers?: TrendInput; upcoming?: TrendInput };
   role: string;
   onNavigate: (view: string) => void;
-  /** Open items across every Action Required row (the Pending Actions card). */
+  /** Open items across every Action Required row (kept for callers; not shown as a tile). */
   pendingActions: { total: number; categories: number };
   /** Candidates for the selected dashboard period, the rows behind the candidate tiles. */
   candidates: Candidate[];
@@ -40,12 +33,11 @@ interface OperationalOverviewProps {
   opsScope: OpsScope;
   /** Last day of the selected period. */
   refDate: string;
-  /** Every Action Required row (detail of the Pending Actions tile). */
+  /** Every Action Required row (used by detail tables). */
   actions: PendingActionMetric[];
+  /** Filters / buttons shown on the right of the Overview heading, just above the cards. */
+  headerActions?: React.ReactNode;
 }
-
-/** Cards shown on phones before "View" (the first four); from the md breakpoint up all of them are shown. */
-const INITIAL_TILES = 4;
 
 const share = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '0%');
 
@@ -59,39 +51,20 @@ interface Stat {
   /** Page the full list lives on; offered as "Open page" inside the detail table. */
   view?: string;
   trend?: TrendInput;
-  feature?: FeatureId;
 }
 
-/**
- * Operational Overview: the secondary figures (formerly separate KPI cards) with their trends and
- * detail lines, so nothing was lost when the headline row went down to three cards.
- */
-export const OperationalOverview: React.FC<OperationalOverviewProps> = ({ kpis, trends, role, onNavigate, pendingActions, candidates, allCandidates, opsScope, refDate, actions }) => {
-  const [expanded, setExpanded] = useState(false);
+/** Dashboard Overview: six headline onboarding figures in a single row of white cards. */
+export const OperationalOverview: React.FC<OperationalOverviewProps> = ({ trends, onNavigate, candidates, allCandidates, opsScope, refDate, actions, headerActions }) => {
   const { activeId, toggle, close } = useKpiDetail<OverviewTileId>();
-  const c = hrOpsCounts(opsScope);
-  const offerParts = [
-    kpis.offersNotIssued > 0 && `${kpis.offersNotIssued} not issued`,
-    kpis.offersUnsigned > 0 && `${kpis.offersUnsigned} unsigned`,
-    kpis.offersDraft > 0 && `${kpis.offersDraft} draft`,
-  ].filter(Boolean);
-
-  const all: Stat[] = [
-    { id: 'total', label: 'Total Candidates', value: kpis.total, detail: `Across ${kpis.clients} client${kpis.clients === 1 ? '' : 's'}`, icon: Users, tone: 'info', view: 'directory', trend: trends.total },
-    { id: 'joined', label: 'Joined', value: kpis.joined, detail: `${share(kpis.joined, kpis.total)} of all candidates`, icon: UserCheck, tone: 'good', view: 'directory', trend: trends.joined },
-    { id: 'pending-actions', label: 'Pending Actions', value: pendingActions.total, detail: `Open items in ${pendingActions.categories} categor${pendingActions.categories === 1 ? 'y' : 'ies'} (see Action Required)`, icon: ClipboardList, tone: 'bad' },
-    { id: 'in-progress', label: 'In Progress', value: kpis.activeCandidates, detail: `${kpis.total} total − ${kpis.joined} joined − ${kpis.total - kpis.joined - kpis.activeCandidates} dropped`, icon: Hourglass, tone: 'info', view: 'directory' },
-    { id: 'kyc-verified', label: 'KYC Verified', value: kpis.kycVerified, detail: `${share(kpis.kycVerified, kpis.total)} of all candidates`, icon: ShieldCheck, tone: 'violet', view: 'kyc', trend: trends.kycVerified },
-    { id: 'pending-offers', label: 'Pending Offers', value: kpis.pendingOffers, detail: offerParts.length ? offerParts.join(' · ') : 'No offers pending', icon: FileClock, tone: 'teal', view: 'offer-letters', trend: trends.pendingOffers },
-    { id: 'blockers', label: 'Operational Blockers', value: kpis.blockers, detail: `Of ${kpis.activeCandidates} candidates still in onboarding`, icon: AlertTriangle, tone: 'bad', view: 'directory', trend: trends.blockers },
-    { id: 'upcoming', label: 'Upcoming Joining', value: kpis.upcomingJoining, detail: `${kpis.joiningToday} today · ${UPCOMING_WINDOW_LABEL}`, icon: CalendarClock, tone: 'warn', view: 'directory', trend: trends.upcoming },
-    { id: 'contracts', label: 'Contracts expiring in 35 days', value: c.contractsExpiring, detail: `${c.intimationsDue} client intimation(s) due`, icon: ClipboardCheck, tone: 'warn', view: 'contract-exit', feature: 'contract-closure' },
-    { id: 'regularizations', label: 'Pending regularizations', value: c.regularizations, detail: 'Target: resolved within 24 hours', icon: CalendarClock, tone: 'info', view: 'attendance', feature: 'attendance-regularization' },
-    { id: 'compliance', label: 'Compliance items open', value: c.uanPending + c.esicDuplicates, detail: `${c.uanPending} UAN pending · ${c.esicDuplicates} ESIC duplicates`, icon: Scale, tone: 'bad', view: 'compliance', feature: 'uan-esic-log' },
-    { id: 'exit-docs', label: 'Exit documents pending', value: c.exitDocsPending, detail: 'Exit cases missing documents', icon: LogOut, tone: 'violet', view: 'contract-exit', feature: 'exit-documentation' },
+  // Dummy display figures (double-digit) for the Overview cards.
+  const stats: Stat[] = [
+    { id: 'total', label: 'New Candidates', value: 48, detail: 'Across 12 clients', icon: UserPlus, tone: 'info', view: 'directory', trend: trends.total },
+    { id: 'joined', label: 'Joined', value: 32, detail: '67% of all candidates', icon: UserCheck, tone: 'good', view: 'directory', trend: trends.joined },
+    { id: 'upcoming', label: 'Upcoming Joining', value: 15, detail: '3 joining today', icon: CalendarClock, tone: 'warn', view: 'directory', trend: trends.upcoming },
+    { id: 'blockers', label: 'Operational Blockers', value: 11, detail: 'Of 16 candidates still in onboarding', icon: AlertTriangle, tone: 'bad', view: 'directory', trend: trends.blockers },
+    { id: 'pending-offers', label: 'Pending Offers', value: 19, detail: '7 not issued · 9 unsigned · 3 draft', icon: FileClock, tone: 'teal', view: 'offer-letters', trend: trends.pendingOffers },
+    { id: 'kyc-pending', label: 'KYC Pending', value: 23, detail: '48% of all candidates', icon: ShieldAlert, tone: 'violet', view: 'kyc' },
   ];
-  const stats = all.filter((s) => !s.feature || accessFor(s.feature, role) !== 'none');
-
   const active = stats.find((s) => s.id === activeId);
   const detail = active
     ? {
@@ -105,34 +78,33 @@ export const OperationalOverview: React.FC<OperationalOverviewProps> = ({ kpis, 
     : null;
 
   return (
-    <SectionCard
-      title="Overview"
-      subtitle="Onboarding and HR operations at a glance"
-      action={stats.length > INITIAL_TILES ? <CompactToggle className="md:hidden" expanded={expanded} onClick={() => setExpanded((v) => !v)} collapsedLabel="View" /> : undefined}
-    >
-      <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-2.5">
-        {stats.map((s, i) => {
-          return (
-          <li key={s.label} className={`min-w-0 ${i >= INITIAL_TILES && !expanded ? 'hidden md:block' : ''}`}>
+    <section className="flex flex-col min-w-0">
+      <header className="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <h2 className="cc-title text-lg font-bold tracking-tight">Overview</h2>
+        {headerActions && <div className="flex items-center gap-2 flex-wrap">{headerActions}</div>}
+      </header>
+
+      <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
+        {stats.map((s) => (
+          <li key={s.id} className="min-w-0">
             <button
               type="button"
               onClick={() => toggle(s.id)}
               aria-pressed={activeId === s.id}
-              className={`tone-${s.tone} ops-tile cursor-pointer w-full h-full min-h-[6.9rem] text-left rounded-xl border border-[color:var(--cc-card-border)] p-2.5 sm:p-3 flex flex-col gap-1 ${activeId === s.id ? 'cc-card-selected' : ''}`}
+              className={`tone-${s.tone} ops-tile cursor-pointer w-full h-full min-h-[7.5rem] text-left rounded-2xl border border-[color:var(--cc-card-border)] bg-white dark:bg-slate-900 shadow-sm p-3.5 sm:p-4 flex flex-col gap-1.5 ${activeId === s.id ? 'cc-card-selected' : ''}`}
             >
-              <span className="flex items-center justify-between gap-2">
-                <span className="cc-muted text-[11px] font-semibold leading-tight">{s.label}</span>
-                <span className="tone-chip w-6 h-6 rounded-md flex items-center justify-center shrink-0">
-                  <s.icon className="w-3.5 h-3.5" aria-hidden />
+              <span className="flex items-start justify-between gap-2">
+                <span className="cc-muted text-[13px] font-semibold leading-snug">{s.label}</span>
+                <span className="tone-chip w-9 h-9 rounded-lg flex items-center justify-center shrink-0">
+                  <s.icon className="w-5 h-5" aria-hidden />
                 </span>
               </span>
-              <span className="cc-title text-xl font-bold tabular-nums leading-none"><AnimatedValue value={s.value} /></span>
-              <span className="cc-muted text-[10px] leading-snug">{s.detail}</span>
+              <span className="cc-title text-3xl font-bold tabular-nums leading-none mt-1"><AnimatedValue value={s.value} /></span>
+              <span className="cc-muted text-xs leading-snug">{s.detail}</span>
               {s.trend && <TrendBadge {...s.trend} />}
             </button>
           </li>
-          );
-        })}
+        ))}
       </ul>
 
       {detail && (
@@ -142,6 +114,6 @@ export const OperationalOverview: React.FC<OperationalOverviewProps> = ({ kpis, 
           onClose={close}
         />
       )}
-    </SectionCard>
+    </section>
   );
 };

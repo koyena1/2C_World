@@ -805,3 +805,17 @@ button.ops-tile:focus-visible,
   .cc-card-link,
   .ops-tile { transition: none; }
 }
+
+/* Offer Letter Status donut: shades of the theme blue (all pairs checked for colour-blind separation). */
+:root {
+  --offer-not-sent: #bfdbfe;
+  --offer-unsigned: #60a5fa;
+  --offer-sent: #2563eb;
+  --offer-signed: #1e3a8a;
+}
+html.dark {
+  --offer-not-sent: #1e40af;
+  --offer-unsigned: #3b82f6;
+  --offer-sent: #7fb2fb;
+  --offer-signed: #e0ecff;
+}

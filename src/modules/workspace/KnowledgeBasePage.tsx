@@ -5,6 +5,7 @@ import { PageBody } from '../../components/page/PageBody';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { MasterSection, type FieldDef } from './MasterSection';
 import { createListStore, today, type MasterStatus } from './listStore';
 
@@ -51,16 +52,20 @@ const TopicList: React.FC<{ topic: 'UAN' | 'ESIC'; onToast: (m: string) => void 
   />
 );
 
+const KB_TABS = [{ value: 'UAN', label: 'UAN' }, { value: 'ESIC', label: 'ESIC' }];
+
 /** Knowledge Base (Dev HRMS: Knowledge Base > UAN / ESIC): reference guidance for the onboarding team. */
 export const KnowledgeBasePage: React.FC = () => {
   const [tab, setTab] = useState<'UAN' | 'ESIC'>('UAN');
+  const tabs = useVisibleTabs('knowledge-base', KB_TABS);
+  const activeTab = (tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value) as 'UAN' | 'ESIC' | undefined;
   const { message, showToast, hideToast } = useToast(3500);
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Library} title="Knowledge Base" subtitle="UAN and ESIC guidance for the onboarding team" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'UAN', label: 'UAN' }, { value: 'ESIC', label: 'ESIC' }]} value={tab} onChange={(v) => setTab(v as 'UAN' | 'ESIC')} />
-        <TopicList topic={tab} onToast={showToast} />
+        {activeTab && <CategoryTabs tabs={tabs} value={activeTab} onChange={(v) => setTab(v as 'UAN' | 'ESIC')} />}
+        {activeTab && <TopicList topic={activeTab} onToast={showToast} />}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

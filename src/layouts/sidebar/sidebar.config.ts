@@ -37,8 +37,6 @@ import {
   Settings,
   ShieldCheck,
   UploadCloud,
-  UserCheck,
-  UserPlus,
   UserRound,
   Wallet,
   Scale,
@@ -109,7 +107,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
           },
           {
             id: 'kyc',
-            label: 'KYC & ₹1 Verification',
+            label: 'KYC Management',
             viewId: 'kyc',
             icon: ShieldCheck,
             notify: 'pendingKyc',
@@ -128,12 +126,6 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
             icon: Network,
           },
           {
-            id: 'invite',
-            label: 'Send Invitation',
-            viewId: 'invite',
-            icon: UserPlus,
-          },
-          {
             id: 'rejoin-requests',
             label: 'Rejoin Request',
             viewId: 'rejoin-requests',
@@ -150,12 +142,6 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
             label: 'ID Card Builder',
             viewId: 'id-cards',
             icon: IdCard,
-          },
-          {
-            id: 'profile',
-            label: 'Candidate 360 Profile',
-            viewId: 'profile',
-            icon: UserCheck,
           },
         ],
       },

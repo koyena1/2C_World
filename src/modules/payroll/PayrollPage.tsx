@@ -11,6 +11,7 @@ import { useToast } from '../../hooks/useToast';
 import { useFeatureAccess, useRole } from '../../context/RoleContext';
 import { logAudit } from '../hr-ops/auditStore';
 import { CutoffPayoutSection } from './CutoffPayoutSection';
+import { AccessSection } from '../../access/sectionAccess';
 
 const STEPS = ['Validate data', 'Lock attendance', 'Compute', 'Approve', 'Disburse'] as const;
 
@@ -108,13 +109,16 @@ export const PayrollPage: React.FC<{ candidates: Candidate[] }> = ({ candidates 
       <PageHeader icon={Wallet} title="Payroll" subtitle="Payroll run for joined employees: validate, lock, compute, approve and disburse" />
 
       <div className="cc-container cc-stack py-5">
+        <AccessSection view="payroll" id="kpis">
         <div className="cc-grid grid-cols-1 sm:grid-cols-3">
           <KpiCard label="Joined employees" value={rows.length} detail="In this payroll run" icon={Users} tone="info" onClick={() => toggle('joined')} active={isActive('joined')} />
           <KpiCard label="Ready" value={ready} detail="Passed every validation" icon={CheckCircle2} tone="good" onClick={() => toggle('ready')} active={isActive('ready')} />
           <KpiCard label="Open checks" value={failing.length} detail="Need attention before payroll" icon={ClipboardCheck} tone={failing.length ? 'warn' : 'good'} onClick={() => toggle('open')} active={isActive('open')} />
         </div>
         <KpiDetailPanel detail={detail} onClose={close} />
+        </AccessSection>
 
+        <AccessSection view="payroll" id="payroll-run">
         <SectionCard
           title="Payroll run"
           subtitle={done ? 'This run is complete.' : stepHint}
@@ -158,9 +162,13 @@ export const PayrollPage: React.FC<{ candidates: Candidate[] }> = ({ candidates 
             </label>
           )}
         </SectionCard>
+        </AccessSection>
 
+        <AccessSection view="payroll" id="cutoff-payout">
         <CutoffPayoutSection canEdit={canRun} showToast={showToast} />
+        </AccessSection>
 
+        <AccessSection view="payroll" id="employee-validation">
         <SectionCard title="Employee validation" subtitle="Checks that must pass before an employee is paid">
           <div className="overflow-x-auto -mx-1">
             <table className="w-full text-left text-xs">
@@ -201,6 +209,7 @@ export const PayrollPage: React.FC<{ candidates: Candidate[] }> = ({ candidates 
             </table>
           </div>
         </SectionCard>
+        </AccessSection>
       </div>
       <Toast message={message} onClose={hideToast} />
     </div>

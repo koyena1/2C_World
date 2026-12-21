@@ -8,6 +8,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { Chip } from '../dashboard/command-center/shared';
 import type { Candidate } from '../../types/onboarding';
 import { ActionBtn, EmptyRow, Field, FilterBar, FormError, KpiGrid, Modal, PagerBar, RowActions, SearchBox, usePaging, formatDate } from '../clients/ClientUi';
@@ -146,8 +147,12 @@ const TeamAttendance: React.FC<{ people: Candidate[] }> = ({ people }) => {
   );
 };
 
+const APPROVAL_TABS = [{ value: 'leave', label: 'Leave Manage' }, { value: 'compoff', label: 'CO + Request' }, { value: 'team', label: 'Team Attendance' }, { value: 'flash', label: 'Daily Flash' }];
+
 export const ApprovalsPage: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
   const [tab, setTab] = useState('leave');
+  const tabs = useVisibleTabs('approvals', APPROVAL_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const { message, showToast, hideToast } = useToast(3500);
   const people = useMemo(() => candidates.filter((c) => c.joiningStatus === 'Joined'), [candidates]);
   // Link the seeded requests to joined employees, once.
@@ -159,11 +164,11 @@ export const ApprovalsPage: React.FC<{ candidates: Candidate[] }> = ({ candidate
     <div className="flex-1 flex flex-col">
       <PageHeader icon={CalendarClock} title="Manager Attendance" subtitle="Approve leave and comp-off requests, review team attendance logs and the daily flash" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'leave', label: 'Leave Manage' }, { value: 'compoff', label: 'CO + Request' }, { value: 'team', label: 'Team Attendance' }, { value: 'flash', label: 'Daily Flash' }]} value={tab} onChange={setTab} />
-        {tab === 'leave' && <Requests kind="Leave" people={people} onToast={showToast} />}
-        {tab === 'compoff' && <Requests kind="Comp-Off" people={people} onToast={showToast} />}
-        {tab === 'team' && <TeamAttendance people={people} />}
-        {tab === 'flash' && <DailyFlashTab people={people} />}
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        {activeTab === 'leave' && <Requests kind="Leave" people={people} onToast={showToast} />}
+        {activeTab === 'compoff' && <Requests kind="Comp-Off" people={people} onToast={showToast} />}
+        {activeTab === 'team' && <TeamAttendance people={people} />}
+        {activeTab === 'flash' && <DailyFlashTab people={people} />}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

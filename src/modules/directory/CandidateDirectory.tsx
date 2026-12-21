@@ -1,14 +1,12 @@
 import { FloatingMenu } from '../../components/ui/FloatingMenu';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Search, 
   Filter, 
   UserPlus, 
   Download, 
-  MoreHorizontal, 
   CheckSquare, 
   Square, 
-  ExternalLink, 
   ShieldCheck, 
   Send, 
   Copy, 
@@ -25,7 +23,6 @@ import {
   UserCheck, 
   FileDown, 
   Activity, 
-  Trash2,
   Users,
   Building2,
   Calendar,
@@ -33,7 +30,13 @@ import {
   SearchX,
   MapPin,
   Briefcase,
-  Columns3
+  Columns3,
+  EllipsisVertical,
+  UserCog,
+  Pencil,
+  FileArchive,
+  Upload,
+  UploadCloud
 } from 'lucide-react';
 import { Candidate, FilterOptions, JoiningStatus } from '../../types/onboarding';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -66,6 +69,8 @@ import { SelectMenu } from '../../components/ui/SelectMenu';
 interface CandidateDirectoryProps {
   candidates: Candidate[];
   onOpenInviteModal: () => void;
+  /** Opens the Bulk Import page (header button next to Invite Candidate). */
+  onOpenBulkImport?: () => void;
   /** Persists an edited candidate in the app's list. */
   onCandidateUpdate?: (candidate: Candidate) => void;
   onOpenCandidateProfile: (candidate: Candidate) => void;
@@ -79,9 +84,14 @@ const DEFAULT_FILTERS: FilterOptions = INITIAL_DIRECTORY_FILTERS;
 /** Hard cap on rows per page. */
 const MAX_ROWS_PER_PAGE = 10;
 
+/** Candidate still owes a document: outstanding required fields, or a KYC record marked as missing its document. */
+const hasMissingDocument = (c: Candidate) =>
+  c.missingFields.length > 0 || c.kycRecords.some((k) => k.documentAvailability === 'Missing Document');
+
 export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
   candidates: initialCandidates,
   onOpenInviteModal,
+  onOpenBulkImport,
   onCandidateUpdate,
   onOpenCandidateProfile,
   onOpenKycWorkspace,
@@ -118,6 +128,11 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
   // The three-dot button of the open row menu: the menu is placed next to it (see FloatingMenu).
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  // Three-dot menu: Change Recruiter dialog, Edit (opens the details window in edit mode), Upload Offer Letter file picker.
+  const [recruiterChange, setRecruiterChange] = useState<{ candidate: Candidate; value: string } | null>(null);
+  const [previewInitialDialog, setPreviewInitialDialog] = useState<'edit' | null>(null);
+  const offerUploadInput = useRef<HTMLInputElement>(null);
+  const offerUploadTarget = useRef<Candidate | null>(null);
   const toggleActionMenu = (id: string, trigger: HTMLElement) => {
     setMenuAnchor(trigger);
     setActiveActionMenuId((current) => (current === id ? null : id));
@@ -222,6 +237,7 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
       // 1. Tab Milestone Filter
       if (activeTab === 'yet_to_join' && cand.joiningStatus !== 'Yet to Join') return false;
       if (activeTab === 'kyc_pending' && cand.overallKycStatus !== 'Pending Manual Review' && cand.overallKycStatus !== 'API Mismatch') return false;
+      if (activeTab === 'document_missing' && !hasMissingDocument(cand)) return false;
       if (activeTab === 'joined' && cand.joiningStatus !== 'Joined') return false;
       if (activeTab === 'verifying' && cand.joiningStatus !== 'Verification In Progress') return false;
       if (activeTab === 'offer_accepted' && cand.joiningStatus !== 'Offer Accepted') return false;
@@ -359,167 +375,91 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
 
   // Bulk selection handlers
   // Row action menu (shared by the desktop table row and the phone card)
-  const renderActionMenu = (candidate: Candidate) => (
-    activeActionMenuId === candidate.id && (
-                                  <FloatingMenu
-                                    anchor={menuAnchor}
-                                    onClose={() => setActiveActionMenuId(null)}
-                                    className={`w-52 rounded-lg shadow-xl border py-1 text-left text-xs divide-y dropdown-pop ${
-                                      isDark
-                                        ? 'bg-slate-900 border-slate-750 divide-slate-800 text-slate-200'
-                                        : 'bg-white border-slate-200 divide-slate-100 text-slate-700'
-                                    }`}>
-                                      <div className="py-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            onOpenCandidateProfile(candidate);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 font-medium cursor-pointer ${
-                                            isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
-                                          }`}
-                                        >
-                                          <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-                                          <span>View Candidate 360</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            onOpenKycWorkspace(candidate);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 font-medium cursor-pointer ${
-                                            isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
-                                          }`}
-                                        >
-                                          <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
-                                          <span>KYC Verification Desk</span>
-                                        </button>
-                                      </div>
+  const renderActionMenu = (candidate: Candidate) => {
+    if (activeActionMenuId !== candidate.id) return null;
+    const close = () => setActiveActionMenuId(null);
+    const items: { label: string; icon: React.ComponentType<{ className?: string }>; onClick: () => void }[] = [
+      {
+        label: 'Change Recruiter',
+        icon: UserCog,
+        onClick: () => setRecruiterChange({ candidate, value: candidate.recruiterName }),
+      },
+      {
+        label: 'Edit',
+        icon: Pencil,
+        onClick: () => {
+          setPreviewInitialDialog('edit');
+          setPreviewCandidate(candidate);
+        },
+      },
+      {
+        label: 'Add New Employment',
+        icon: Briefcase,
+        onClick: () => showToast(`New employment started for ${candidate.firstName} ${candidate.lastName}`),
+      },
+      {
+        label: 'Download Zip Documents',
+        icon: FileArchive,
+        onClick: () => showToast(`Preparing documents ZIP for ${candidate.firstName} ${candidate.lastName}...`),
+      },
+      {
+        label: 'Upload Offer Letter',
+        icon: Upload,
+        onClick: () => {
+          offerUploadTarget.current = candidate;
+          offerUploadInput.current?.click();
+        },
+      },
+    ];
+    return (
+      <FloatingMenu
+        anchor={menuAnchor}
+        onClose={close}
+        className={`w-56 rounded-lg shadow-xl border py-1 text-left text-xs dropdown-pop ${
+          isDark ? 'bg-slate-900 border-slate-750 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
+        }`}
+      >
+        {items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              item.onClick();
+            }}
+            className={`w-full px-3 py-2 text-left flex items-center gap-2.5 font-medium cursor-pointer ${
+              isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
+            }`}
+          >
+            <item.icon className="w-3.5 h-3.5 text-slate-400" />
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </FloatingMenu>
+    );
+  };
 
-                                      <div className="py-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            handleMarkCandidateJoined(candidate);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 font-semibold cursor-pointer ${
-                                            isDark ? 'text-emerald-400 hover:bg-slate-800' : 'text-emerald-700 hover:bg-emerald-50'
-                                          }`}
-                                        >
-                                          <UserCheck className="w-3.5 h-3.5 text-emerald-500" />
-                                          <span>Mark as Joined</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            setStatusChangeModalCandidate(candidate);
-                                            setNewSelectedStatus(candidate.joiningStatus);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 cursor-pointer ${
-                                            isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
-                                          }`}
-                                        >
-                                          <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                          <span>Change Status...</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            handleRejoinCandidate(candidate);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 cursor-pointer ${
-                                            isDark ? 'text-purple-400 hover:bg-slate-800' : 'text-purple-700 hover:bg-purple-50'
-                                          }`}
-                                        >
-                                          <RotateCcw className="w-3.5 h-3.5 text-purple-500" />
-                                          <span>Rejoin Flow (Past ID)</span>
-                                        </button>
-                                      </div>
+  const recruiterOptions = useMemo(() => [...new Set(candidates.map((c) => c.recruiterName))].sort(), [candidates]);
 
-                                      <div className="py-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            handleReRunKyc(candidate);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 cursor-pointer ${
-                                            isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
-                                          }`}
-                                        >
-                                          <RefreshCw className="w-3.5 h-3.5 text-sky-500" />
-                                          <span>Re-run KYC & ₹1 Drop</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            showToast(`Generated & downloaded Joining Kit PDF for ${candidate.firstName}`);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 cursor-pointer ${
-                                            isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
-                                          }`}
-                                        >
-                                          <FileDown className="w-3.5 h-3.5 text-slate-400" />
-                                          <span>Download Dossier</span>
-                                        </button>
-                                      </div>
+  const handleApplyRecruiterChange = () => {
+    if (!recruiterChange) return;
+    const { candidate, value } = recruiterChange;
+    const updated = { ...candidate, recruiterName: value };
+    setCandidates((prev) => prev.map((c) => (c.id === candidate.id ? updated : c)));
+    onCandidateUpdate?.(updated);
+    showToast(`Recruiter for ${candidate.firstName} ${candidate.lastName} changed to ${value}`);
+    setRecruiterChange(null);
+  };
 
-                                      <div className="py-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            navigator.clipboard.writeText(`https://connect.2coms.com/onboard/c/${candidate.userId}`);
-                                            showToast(`Copied onboarding link for ${candidate.firstName}`);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 cursor-pointer ${
-                                            isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
-                                          }`}
-                                        >
-                                          <Copy className="w-3.5 h-3.5 text-slate-400" />
-                                          <span>Copy Onboarding URL</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            showToast(`Resent invitation SMS & WhatsApp to ${candidate.phone}`);
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 cursor-pointer ${
-                                            isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-50 text-slate-700'
-                                          }`}
-                                        >
-                                          <Send className="w-3.5 h-3.5 text-slate-400" />
-                                          <span>Resend Invitation</span>
-                                        </button>
-                                      </div>
-
-                                      <div className="py-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveActionMenuId(null);
-                                            if (confirm(`Remove candidate ${candidate.firstName} ${candidate.lastName} from onboarding pipeline?`)) {
-                                              handleDeleteCandidate(candidate);
-                                            }
-                                          }}
-                                          className={`w-full px-3 py-1.5 text-left flex items-center gap-2 font-medium cursor-pointer ${
-                                            isDark ? 'text-rose-400 hover:bg-slate-800' : 'text-rose-600 hover:bg-rose-50'
-                                          }`}
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                                          <span>Delete Candidate</span>
-                                        </button>
-                                      </div>
-                                  </FloatingMenu>
-                                )
-  );
+  const handleOfferLetterFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const candidate = offerUploadTarget.current;
+    e.target.value = '';
+    if (!file || !candidate) return;
+    showToast(`Uploaded offer letter "${file.name}" for ${candidate.firstName} ${candidate.lastName}`);
+    offerUploadTarget.current = null;
+  };
 
   const handleSelectAll = () => {
     if (selectedIds.length === filteredCandidates.length && filteredCandidates.length > 0) {
@@ -538,14 +478,6 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
     }
   };
 
-  // Instant candidate status changes
-  const handleMarkCandidateJoined = (candidate: Candidate) => {
-    setCandidates((prev) =>
-      prev.map((c) => (c.id === candidate.id ? { ...c, joiningStatus: 'Joined' } : c))
-    );
-    showToast(`${candidate.firstName} ${candidate.lastName} successfully marked as JOINED!`);
-  };
-
   const handleApplyStatusChange = () => {
     if (!statusChangeModalCandidate) return;
     setCandidates((prev) =>
@@ -555,19 +487,6 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
     );
     showToast(`Joining status updated to "${newSelectedStatus}" for ${statusChangeModalCandidate.firstName}`);
     setStatusChangeModalCandidate(null);
-  };
-
-  const handleReRunKyc = (candidate: Candidate) => {
-    showToast(`Re-running KYC APIs & ₹1 penny-drop check for ${candidate.firstName}...`);
-  };
-
-  const handleRejoinCandidate = (candidate: Candidate) => {
-    showToast(`Rejoin process initiated for ${candidate.firstName} (Past Code: ${candidate.oldEmployeeId || candidate.userId})`);
-  };
-
-  const handleDeleteCandidate = (candidate: Candidate) => {
-    setCandidates((prev) => prev.filter((c) => c.id !== candidate.id));
-    showToast(`Candidate ${candidate.firstName} ${candidate.lastName} removed from pipeline.`);
   };
 
   // Common styling tokens for inputs & selects
@@ -646,6 +565,16 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                   );
                 })}
               </div>
+              {onOpenBulkImport && (
+                <button
+                  type="button"
+                  onClick={onOpenBulkImport}
+                  className="cc-btn cc-btn-secondary px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Bulk Import</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenInviteModal}
@@ -1142,6 +1071,7 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                 { value: 'all', label: 'All Candidates', count: candidates.length, showBadge: true },
                 { value: 'yet_to_join', label: 'Yet to Join', count: candidates.filter(c => c.joiningStatus === 'Yet to Join').length, showBadge: true },
                 { value: 'kyc_pending', label: 'KYC Action', count: candidates.filter(c => c.overallKycStatus === 'Pending Manual Review' || c.overallKycStatus === 'API Mismatch').length, showBadge: true },
+                { value: 'document_missing', label: 'Document Missing', count: candidates.filter(hasMissingDocument).length, showBadge: true },
                 { value: 'verifying', label: 'Verifying', count: candidates.filter(c => c.joiningStatus === 'Verification In Progress').length, showBadge: true },
                 { value: 'joined', label: 'Joined', count: candidates.filter(c => c.joiningStatus === 'Joined').length, showBadge: true },
                 { value: 'offer_accepted', label: 'Offer Accepted', count: 0, showBadge: false },
@@ -1556,7 +1486,7 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                           className="cc-page-btn"
                           aria-label="Candidate actions"
                         >
-                          <MoreHorizontal className="w-4 h-4" />
+                          <EllipsisVertical className="w-4 h-4" />
                         </button>
                         {renderActionMenu(candidate)}
                       </div>
@@ -1732,6 +1662,22 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
+                            <button
+                              type="button"
+                              onClick={(e) => toggleActionMenu(candidate.id, e.currentTarget)}
+                              className={`ml-1.5 inline-flex items-center justify-center w-7 h-7 rounded-md transition-colors border shadow-2xs cursor-pointer ${
+                                isDark
+                                  ? 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800 hover:text-white'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                              }`}
+                              title="More actions"
+                              aria-label={`More actions for ${candidate.firstName} ${candidate.lastName}`}
+                              aria-haspopup="menu"
+                              aria-expanded={activeActionMenuId === candidate.id}
+                            >
+                              <EllipsisVertical className="w-3.5 h-3.5" />
+                            </button>
+                            {renderActionMenu(candidate)}
                           </td>
 
                           {/* Candidate Name & Contact */}
@@ -1931,7 +1877,11 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
           {/* Quick Preview Slide-out Drawer */}
           <CandidatePreviewDrawer
             candidate={previewCandidate}
-            onClose={() => setPreviewCandidate(null)}
+            initialDialog={previewInitialDialog}
+            onClose={() => {
+              setPreviewCandidate(null);
+              setPreviewInitialDialog(null);
+            }}
             onOpenFullProfile={(c) => {
               setPreviewCandidate(null);
               onOpenCandidateProfile(c);
@@ -1946,6 +1896,57 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
             }}
             onToast={showToast}
           />
+
+          {/* Upload Offer Letter (three-dot menu) */}
+          <input ref={offerUploadInput} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={handleOfferLetterFile} />
+
+          {/* Change Recruiter (three-dot menu) */}
+          {recruiterChange && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4" onMouseDown={() => setRecruiterChange(null)}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="change-recruiter-title"
+                onMouseDown={(e) => e.stopPropagation()}
+                className={`rounded-xl shadow-2xl border max-w-sm w-full p-5 space-y-4 ${isDark ? 'bg-slate-900 border-slate-750 text-slate-100' : 'bg-white border-slate-200 text-slate-900'}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 id="change-recruiter-title" className="font-bold text-sm">Change Recruiter</h3>
+                    <p className="cc-muted text-xs mt-0.5">
+                      {recruiterChange.candidate.firstName} {recruiterChange.candidate.lastName} · currently {recruiterChange.candidate.recruiterName}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setRecruiterChange(null)} className="cc-muted hover:opacity-80 cursor-pointer" aria-label="Close">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <label className="block text-xs font-semibold">
+                  New recruiter
+                  <SelectMenu
+                    value={recruiterChange.value}
+                    onChange={(e) => setRecruiterChange({ ...recruiterChange, value: e.target.value })}
+                    className={`mt-1 ${selectStyleClass}`}
+                  >
+                    {recruiterOptions.map((r) => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </SelectMenu>
+                </label>
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setRecruiterChange(null)} className="cc-btn cc-btn-secondary">Cancel</button>
+                  <button
+                    type="button"
+                    onClick={handleApplyRecruiterChange}
+                    disabled={recruiterChange.value === recruiterChange.candidate.recruiterName}
+                    className="cc-btn cc-btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Filter Drawer (optional full slide-over backup) */}
           <FilterDrawer

@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { useRole } from '../../context/RoleContext';
 import { ActionBtn, ConfirmDialog, EmptyRow, exportRowsCsv, Field, FilterBar, FormError, KpiGrid, Modal, PagerBar, RowActions, SearchBox, usePaging } from '../clients/ClientUi';
 import {
@@ -255,6 +256,7 @@ export const SeriesPage: React.FC = () => {
         subtitle="Invoice Series: separate Taxable and NAPS numbering by legal entity, GSTIN and financial year"
         actions={
           <>
+            <AccessSection view="legal-entities" id="series-export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -268,22 +270,28 @@ export const SeriesPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             {canManage && (
+              <AccessSection view="legal-entities" id="series-add">
               <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
                 <Plus className="w-3.5 h-3.5" /> Add Series
               </button>
+              </AccessSection>
             )}
           </>
         }
       />
       <PageBody>
+        <AccessSection view="legal-entities" id="series-kpis">
         <KpiGrid>
           <KpiCard label="Invoice series" value={String(data.series.length)} detail={`${data.series.length - active.length} inactive`} icon={ReceiptText} tone="info" />
           <KpiCard label={`Active in ${cur}`} value={String(currentYear)} detail="Current financial year" icon={CheckCircle2} tone="good" onClick={() => setFy(cur)} active={fy === cur} />
           <KpiCard label="Taxable / NAPS" value={`${active.filter((s) => s.kind === 'Taxable').length} / ${active.filter((s) => s.kind === 'NAPS').length}`} detail="Active series" icon={Hash} tone="violet" onClick={() => setKind(kind === 'NAPS' ? 'all' : 'NAPS')} active={kind === 'NAPS'} />
           <KpiCard label="Invoices numbered" value={issuedThisYear.toLocaleString('en-IN')} detail={uncovered.length ? `${uncovered.length} active GSTIN(s) without a ${cur} series` : `All active GSTINs covered in ${cur}`} icon={ReceiptText} tone={uncovered.length ? 'warn' : 'good'} />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="legal-entities" id="series-table">
         <SectionCard title="Invoice Series" subtitle="Each series numbers one kind of invoice for one GSTIN in one financial year">
           <FilterBar className="lg:grid-cols-5">
             <SearchBox value={search} onChange={setSearch} placeholder="Search prefix, entity, GSTIN or number" />
@@ -395,6 +403,7 @@ export const SeriesPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="invoice series" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <SeriesDialog series={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} />}

@@ -8,6 +8,7 @@ import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import { useRole } from '../../context/RoleContext';
+import { AccessSection } from '../../access/sectionAccess';
 import { EMPLOYMENT_TYPES, VACANCY_STATUSES, type Vacancy } from '../../data/mockClientData';
 import { fmtInrShort } from '../contracts/billingLogic';
 import { clientName, locationName, useClientData, useClientFocus } from './clientStore';
@@ -85,9 +86,12 @@ export const VacanciesPage: React.FC = () => {
         subtitle="Job openings: role, headcount, pay and live PF / ESIC / GMC checks per client location"
         actions={
           <>
+            <AccessSection view="client-vacancies" id="hiring-rules">
             <button type="button" className="cc-btn cc-btn-secondary" onClick={() => setRulesOpen(true)}>
               <Settings2 className="w-3.5 h-3.5" /> Hiring rules
             </button>
+            </AccessSection>
+            <AccessSection view="client-vacancies" id="export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -101,22 +105,28 @@ export const VacanciesPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             {manage && (
+              <AccessSection view="client-vacancies" id="add-job-opening">
               <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
                 <Plus className="w-3.5 h-3.5" /> Add Job Opening
               </button>
+              </AccessSection>
             )}
           </>
         }
       />
       <PageBody>
+        <AccessSection view="client-vacancies" id="kpis">
         <KpiGrid>
           <KpiCard label="Total job openings" value={String(data.vacancies.length)} detail={`${new Set(data.vacancies.map((v) => v.clientId)).size} clients`} icon={Briefcase} tone="info" />
           <KpiCard label="Open for hiring" value={String(open.length)} detail="Published and approved" icon={CheckCircle2} tone="good" />
           <KpiCard label="Pending approval" value={String(pending)} detail="Waiting for an Admin" icon={Clock} tone="warn" />
           <KpiCard label="Positions to fill" value={remaining.toLocaleString('en-IN')} detail="Remaining across open jobs" icon={Users} tone="violet" />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="client-vacancies" id="job-openings">
         <SectionCard title="Job openings" subtitle={manage ? 'Create, check, approve and track job openings' : 'View-only for your role'}>
           {!manage && <p className="tone-info tone-chip rounded-lg px-3 py-2 text-[11px] mb-3">Your role can view job openings and their checks but not change them.</p>}
           <FilterBar>
@@ -220,6 +230,7 @@ export const VacanciesPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="job openings" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <VacancyDialog vacancy={editing === 'new' ? null : editing} presetClient={client !== 'all' ? client : undefined} onClose={() => setEditing(null)} onSaved={showToast} />}

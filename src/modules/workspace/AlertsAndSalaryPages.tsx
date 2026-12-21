@@ -6,6 +6,7 @@ import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { SectionCard } from '../../components/page/SectionCard';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection, useVisibleTabs } from '../../access/sectionAccess';
 import { CLIENT_LIST } from '../../data/mockOnboardingData';
 import { Chip } from '../dashboard/command-center/shared';
 import { ActionBtn, EmptyRow, FilterBar, Modal, PagerBar, RowActions, SearchBox, usePaging } from '../clients/ClientUi';
@@ -38,6 +39,7 @@ export const AlertsPage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <PageHeader icon={BellRing} title="Alerts Manager" subtitle="Publish banners and alerts for internal users or external users within a date range" />
       <PageBody>
+        <AccessSection view="alerts" id="alert-list">
         <MasterSection<AlertItem>
           noun="alert"
           title="Alerts"
@@ -65,6 +67,7 @@ export const AlertsPage: React.FC = () => {
           extraActions={(r) => !r.notified && <ActionBtn icon={<Send className="w-3.5 h-3.5" />} label="Notify" tone="info" onClick={() => { alertStore.update(r.id, { notified: true }); showToast(`Notification sent for "${r.title}".`); }} />}
           onToast={showToast}
         />
+        </AccessSection>
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>
@@ -163,15 +166,19 @@ const ClientConfiguration: React.FC<{ onToast: (m: string) => void }> = ({ onToa
   );
 };
 
+const SALARY_TABS = [{ value: 'components', label: 'Component Master' }, { value: 'clients', label: 'Client Configuration' }];
+
 export const SalaryAnnexurePage: React.FC = () => {
   const [tab, setTab] = useState('components');
+  const tabs = useVisibleTabs('salary-annexure', SALARY_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const { message, showToast, hideToast } = useToast(3500);
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Calculator} title="Salary Annexure" subtitle="Salary component master and which components each client uses" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'components', label: 'Component Master' }, { value: 'clients', label: 'Client Configuration' }]} value={tab} onChange={setTab} />
-        {tab === 'components' ? (
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        {activeTab === 'components' ? (
           <MasterSection<SalaryComponent>
             noun="component"
             title="Salary components"
@@ -194,9 +201,9 @@ export const SalaryAnnexurePage: React.FC = () => {
             exportName="salary-components"
             onToast={showToast}
           />
-        ) : (
+        ) : activeTab === 'clients' ? (
           <ClientConfiguration onToast={showToast} />
-        )}
+        ) : null}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

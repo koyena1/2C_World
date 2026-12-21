@@ -38,7 +38,7 @@ interface RangeCalendarProps {
 }
 
 /** Native-style month grid: pick the start and end dates by clicking; Clear / Today shortcuts; Apply / Cancel finish the choice. */
-const RangeCalendar: React.FC<RangeCalendarProps> = ({ initial, onApply, onCancel }) => {
+export const RangeCalendar: React.FC<RangeCalendarProps> = ({ initial, onApply, onCancel }) => {
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
   const [hover, setHover] = useState('');

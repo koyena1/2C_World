@@ -16,6 +16,7 @@ import { FIELD } from '../hr-ops/formStyles';
 import { addTicket, nextTicketId, setAgentMapping, setTicketCandidate, updateTicket, useServices } from '../hr-ops/servicesStore';
 import { TICKET_AGENTS, TICKET_CATEGORIES, type TicketCategory, type TicketPriority } from '../../data/mockServicesData';
 import { DASHBOARD_REFERENCE_DATE } from '../dashboard/dashboard.metrics';
+import { AccessSection, useVisibleTabs } from '../../access/sectionAccess';
 
 const PRIORITIES: TicketPriority[] = ['Low', 'Medium', 'High', 'Critical'];
 const STATUS_TONE: Record<string, string> = {
@@ -54,6 +55,13 @@ export const SupportTicketPage: React.FC<{ candidates: Candidate[] }> = ({ candi
   const subjectError = submitted && subject.trim().length < 5 ? 'Give the ticket a short subject (at least 5 characters).' : '';
   const sorted = useMemo(() => [...candidates].sort((a, b) => a.firstName.localeCompare(b.firstName)), [candidates]);
   const count = (s: string) => tickets.filter((t) => t.status === s).length;
+  const visibleTabs = useVisibleTabs('support-ticket', [
+    ...(canEdit ? [{ value: 'raise', label: 'Raise ticket' }] : []),
+    { value: 'tickets', label: 'Tickets', count: tickets.filter((t) => t.status !== 'Resolved').length },
+    { value: 'mapping', label: 'Agent mapping' },
+  ]);
+  // A tab hidden for the role falls back to the first visible one.
+  const shownTab = visibleTabs.some((t) => t.value === tab) ? tab : visibleTabs[0]?.value ?? '';
 
   const { activeId, toggle, close, isActive } = useKpiDetail<'Open' | 'In progress' | 'Escalated' | 'Resolved'>();
   const detail: KpiDetailData | null = activeId
@@ -117,6 +125,7 @@ export const SupportTicketPage: React.FC<{ candidates: Candidate[] }> = ({ candi
       <PageHeader icon={LifeBuoy} title="Support Ticket" subtitle="Raise tickets, track them and escalate to the ticketing portal" />
 
       <div className="cc-container cc-stack py-5">
+        <AccessSection view="support-ticket" id="kpis">
         <div className="cc-grid grid-cols-2 xl:grid-cols-4">
           <KpiCard label="Open" value={count('Open')} detail="Waiting for an agent" icon={CircleDot} tone="info" onClick={() => toggle('Open')} active={isActive('Open')} />
           <KpiCard label="In progress" value={count('In progress')} detail="Being worked on" icon={LifeBuoy} tone="warn" onClick={() => toggle('In progress')} active={isActive('In progress')} />
@@ -124,18 +133,15 @@ export const SupportTicketPage: React.FC<{ candidates: Candidate[] }> = ({ candi
           <KpiCard label="Resolved" value={count('Resolved')} detail="Closed tickets" icon={CheckCircle2} tone="good" onClick={() => toggle('Resolved')} active={isActive('Resolved')} />
         </div>
         <KpiDetailPanel detail={detail} onClose={close} />
+        </AccessSection>
 
         <CategoryTabs
-          value={tab}
+          value={shownTab}
           onChange={setTab}
-          tabs={[
-            ...(canEdit ? [{ value: 'raise', label: 'Raise ticket' }] : []),
-            { value: 'tickets', label: 'Tickets', count: tickets.filter((t) => t.status !== 'Resolved').length },
-            { value: 'mapping', label: 'Agent mapping' },
-          ]}
+          tabs={visibleTabs}
         />
 
-        {tab === 'raise' && (
+        {shownTab === 'raise' && (
           <SectionCard title="Raise a ticket" subtitle="It is assigned automatically to the agent mapped to the category">
             <div className="grid sm:grid-cols-2 gap-3 text-xs">
               <div>
@@ -188,7 +194,7 @@ export const SupportTicketPage: React.FC<{ candidates: Candidate[] }> = ({ candi
           </SectionCard>
         )}
 
-        {tab === 'tickets' && (
+        {shownTab === 'tickets' && (
           <SectionCard title="Tickets" subtitle="Newest first">
             <div className="overflow-x-auto -mx-1">
               <table className="w-full text-left text-xs">
@@ -230,7 +236,7 @@ export const SupportTicketPage: React.FC<{ candidates: Candidate[] }> = ({ candi
           </SectionCard>
         )}
 
-        {tab === 'mapping' && (
+        {shownTab === 'mapping' && (
           <SectionCard
             title="Agent mapping"
             subtitle={`Each category goes to one agent. Tickets not resolved in time escalate to the ticketing portal.${canEdit ? '' : ' View only for your role.'}`}

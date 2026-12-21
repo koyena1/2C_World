@@ -188,6 +188,7 @@ function AppContent() {
         <CandidateDirectory
           candidates={candidates}
           onOpenInviteModal={() => setIsInviteModalOpen(true)}
+          onOpenBulkImport={() => goTo('import')}
           onCandidateUpdate={(updated) => {
             setCandidates((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
             setSelectedCandidate((cur) => (cur.id === updated.id ? updated : cur));

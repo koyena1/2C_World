@@ -3,6 +3,7 @@ import { Scale } from 'lucide-react';
 import { PageHeader } from '../../components/page/PageHeader';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { useRole } from '../../context/RoleContext';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { bestAccess, type FeatureId } from '../hr-ops/hrOps.config';
 import type { Candidate } from '../../types/onboarding';
 import { UanEsicLogTab } from './UanEsicLogTab';
@@ -32,7 +33,7 @@ const TABS: { value: string; label: string; features: FeatureId[]; Panel: React.
 /** Compliance: one tab per feature; a tab shows only when the active role has access to it. */
 export const ComplianceModule: React.FC<Props> = ({ candidates, initialTab }) => {
   const { role } = useRole();
-  const tabs = TABS.filter((t) => bestAccess(t.features, role) !== 'none');
+  const tabs = useVisibleTabs('compliance', TABS.filter((t) => bestAccess(t.features, role) !== 'none'));
   const [active, setActive] = useState(initialTab ?? tabs[0]?.value ?? '');
   useEffect(() => {
     if (!tabs.some((t) => t.value === active)) setActive(tabs[0]?.value ?? '');

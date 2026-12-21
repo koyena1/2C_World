@@ -17,6 +17,7 @@ import { InsuranceSection } from './insurance/InsuranceSection';
 import { isPlanActive } from './insurance/insuranceStore';
 import { useInsuranceView } from './insurance/insuranceView';
 import { HEALTH_TONE } from './ui';
+import { AccessSection, useHiddenSectionIds, useVisibleTabs } from '../../access/sectionAccess';
 
 type Tab = 'overview' | 'assets' | 'insurance' | 'facilities';
 const TABS: { value: Tab; label: string }[] = [
@@ -44,16 +45,19 @@ export const AssetsInsuranceModule: React.FC<{ candidates: Candidate[]; onNaviga
     return { tab: (f.tab as Tab) ?? 'overview', sub: f.section, n: 0 };
   });
   const go = (tab: Tab, sub?: string, extra?: string) => setNav((s) => ({ tab, sub, extra, n: s.n + 1 }));
+  const tabs = useVisibleTabs('assets-insurance', TABS);
+  // A tab hidden for the role falls back to the first visible one.
+  const tab = tabs.some((t) => t.value === nav.tab) ? nav.tab : tabs[0]?.value;
 
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Boxes} title="Assets & Insurance" subtitle="Company assets and exit returns, employee insurance cover, facilities and perks" />
       <PageBody>
-        <CategoryTabs tabs={TABS} value={nav.tab} onChange={(v) => go(v as Tab)} />
-        {nav.tab === 'overview' && <Overview go={go} onNavigate={onNavigate} candidates={candidates} />}
-        {nav.tab === 'assets' && <AssetsSection key={nav.n} candidates={candidates} initialSub={nav.sub} />}
-        {nav.tab === 'insurance' && <InsuranceSection key={nav.n} candidates={candidates} initialSub={nav.sub} initialHealth={nav.extra} />}
-        {nav.tab === 'facilities' && <FacilitiesSection key={nav.n} candidates={candidates} initialSub={nav.sub} initialStatus={nav.extra} />}
+        <CategoryTabs tabs={tabs} value={tab ?? ''} onChange={(v) => go(v as Tab)} />
+        {tab === 'overview' && <Overview go={go} onNavigate={onNavigate} candidates={candidates} />}
+        {tab === 'assets' && <AssetsSection key={nav.n} candidates={candidates} initialSub={nav.sub} />}
+        {tab === 'insurance' && <InsuranceSection key={nav.n} candidates={candidates} initialSub={nav.sub} initialHealth={nav.extra} />}
+        {tab === 'facilities' && <FacilitiesSection key={nav.n} candidates={candidates} initialSub={nav.sub} initialStatus={nav.extra} />}
       </PageBody>
     </div>
   );
@@ -86,8 +90,14 @@ const Overview: React.FC<{ go: (tab: Tab, sub?: string, extra?: string) => void;
     return [...m.values()].sort((a, b) => (a.c.lwd ?? '9999').localeCompare(b.c.lwd ?? '9999')).slice(0, 5);
   }, [exitPending, exitCodes, nameCase]);
 
+  // The attention cards share one row: size it to the cards the role may see.
+  const hiddenIds = useHiddenSectionIds('assets-insurance');
+  const shownCards = ['exit-returns-pending', 'insurance-renewals', 'facility-requests'].filter((id) => !hiddenIds.has(id)).length;
+  const cardCols = shownCards >= 3 ? 'xl:grid-cols-3' : shownCards === 2 ? 'xl:grid-cols-2' : '';
+
   return (
     <div className="space-y-4">
+      <AccessSection view="assets-insurance" id="overview-kpis">
       <KpiGrid>
         <KpiCard label="Total assets" value={String(assets.assets.length)} detail={`${assets.assets.filter((a) => a.status === 'Available' && a.active).length} available to issue`} icon={Boxes} tone="info" onClick={() => go('assets', 'master')} />
         <KpiCard label="Assigned assets" value={String(assigned)} detail={`${overdue} past expected return`} icon={UserCheck} tone="violet" onClick={() => go('assets', 'assignments')} />
@@ -98,8 +108,11 @@ const Overview: React.FC<{ go: (tab: Tab, sub?: string, extra?: string) => void;
         <KpiCard label="Pending facility requests" value={String(requests.length)} detail={requests.length ? 'Waiting for approval' : 'Nothing waiting'} icon={Hourglass} tone={requests.length ? 'warn' : 'good'} onClick={() => go('facilities', 'allocations', 'Requested')} />
         <KpiCard label="Overdue returns" value={String(overdue)} detail="Past the expected return date" icon={AlertTriangle} tone={overdue ? 'bad' : 'good'} onClick={() => go('assets', 'assignments')} />
       </KpiGrid>
+      </AccessSection>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-4">
+      {shownCards > 0 && (
+      <div className={`grid grid-cols-1 ${cardCols} gap-3 sm:gap-4`}>
+        <AccessSection view="assets-insurance" id="exit-returns-pending">
         <SectionCard title="Exit returns pending" subtitle="Soonest last working day first">
           {byCase.length === 0 ? (
             <p className="cc-muted text-xs py-4 text-center">No exiting employee is holding an asset.</p>
@@ -131,7 +144,9 @@ const Overview: React.FC<{ go: (tab: Tab, sub?: string, extra?: string) => void;
             )}
           </div>
         </SectionCard>
+        </AccessSection>
 
+        <AccessSection view="assets-insurance" id="insurance-renewals">
         <SectionCard title="Insurance renewals" subtitle="Policies expiring in 45 days or already expired">
           {ins.alerts.length === 0 ? (
             <p className="cc-muted text-xs py-4 text-center">Every active policy is current.</p>
@@ -154,7 +169,9 @@ const Overview: React.FC<{ go: (tab: Tab, sub?: string, extra?: string) => void;
             <ShieldCheck className="w-3.5 h-3.5" /> Open policies
           </button>
         </SectionCard>
+        </AccessSection>
 
+        <AccessSection view="assets-insurance" id="facility-requests">
         <SectionCard title="Facility requests" subtitle="Waiting for approval">
           {requests.length === 0 ? (
             <p className="cc-muted text-xs py-4 text-center">No pending requests.</p>
@@ -175,7 +192,9 @@ const Overview: React.FC<{ go: (tab: Tab, sub?: string, extra?: string) => void;
             <Gift className="w-3.5 h-3.5" /> Open allocations
           </button>
         </SectionCard>
+        </AccessSection>
       </div>
+      )}
     </div>
   );
 };

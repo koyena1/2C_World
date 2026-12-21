@@ -11,6 +11,7 @@ import { Chip } from '../dashboard/command-center/shared';
 import type { Candidate } from '../../types/onboarding';
 import { EmptyRow, exportRowsCsv, FilterBar, KpiGrid, PagerBar, SearchBox, usePaging } from '../clients/ClientUi';
 import { createListStore } from './listStore';
+import { AccessSection } from '../../access/sectionAccess';
 
 export interface HierarchyRow { id: string; first: string; second: string; workMode: string; clientLocation: string; active: boolean }
 const WORK_MODES = ['Office', 'Hybrid', 'WFH', 'Client Location'];
@@ -80,9 +81,11 @@ export const HierarchyPage: React.FC<{ candidates: Candidate[] }> = ({ candidate
         subtitle="Set the 1st and 2nd reporting manager, work mode and status for each candidate"
         actions={
           <>
+            <AccessSection view="hierarchy" id="export">
             <button type="button" className="cc-btn cc-btn-secondary" onClick={() => exportRowsCsv('candidate-hierarchy.csv', ['Employee Code', 'Candidate', '1st Manager', '2nd Manager', 'Work Mode', 'Client Location', 'Status'], rows.map((c) => { const r = rowOf(c.id); return [c.userId, `${c.firstName} ${c.lastName}`, nameOf(r.first), nameOf(r.second), r.workMode, r.clientLocation, r.active ? 'Active' : 'Inactive']; }))}>
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             <button type="button" className="cc-btn cc-btn-primary" disabled={!dirty} onClick={save}>
               <Save className="w-3.5 h-3.5" /> Save{dirty ? ` (${dirty})` : ''}
             </button>
@@ -90,13 +93,16 @@ export const HierarchyPage: React.FC<{ candidates: Candidate[] }> = ({ candidate
         }
       />
       <PageBody>
+        <AccessSection view="hierarchy" id="kpi-cards">
         <KpiGrid>
           <KpiCard label="Candidates" value={String(people.length)} detail="Joined or joining" icon={Users} tone="info" />
           <KpiCard label="With a 1st manager" value={String(assigned)} detail="Reporting line set" icon={CheckCircle2} tone="good" />
           <KpiCard label="No manager yet" value={String(people.length - assigned)} detail="Need a reporting line" icon={UserX} tone={people.length - assigned ? 'warn' : 'good'} />
           <KpiCard label="Unsaved changes" value={String(dirty)} detail="Click Save to keep them" icon={Save} tone={dirty ? 'warn' : 'muted'} />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="hierarchy" id="bulk-assign">
         <SectionCard title="Bulk assign" subtitle="Fill the same values for every candidate on the current page, then Save">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 items-end">
             {mgrSelect(bulk.first, (v) => setBulk((b) => ({ ...b, first: v })), 'Bulk 1st manager')}
@@ -109,7 +115,9 @@ export const HierarchyPage: React.FC<{ candidates: Candidate[] }> = ({ candidate
             <button type="button" className="cc-btn cc-btn-secondary !h-8" onClick={applyBulk}>Apply to page</button>
           </div>
         </SectionCard>
+        </AccessSection>
 
+        <AccessSection view="hierarchy" id="reporting-hierarchy">
         <SectionCard title="Reporting hierarchy" subtitle="Managers come from joined employees">
           <FilterBar className="lg:grid-cols-3">
             <SearchBox value={search} onChange={setSearch} placeholder="Search by employee code or name" />
@@ -160,6 +168,7 @@ export const HierarchyPage: React.FC<{ candidates: Candidate[] }> = ({ candidate
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="candidates" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

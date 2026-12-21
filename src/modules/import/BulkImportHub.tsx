@@ -33,6 +33,7 @@ import { DonutChart } from '../../components/page/DonutChart';
 import { SectionCard, Chip } from '../dashboard/command-center/shared';
 import { ImportStatusChip } from './ImportStatusChip';
 import type { Tone } from '../dashboard/command-center/types';
+import { AccessSection, useSectionVisible } from '../../access/sectionAccess';
 
 import { SelectMenu } from '../../components/ui/SelectMenu';
 interface BulkImportHubProps {
@@ -54,6 +55,9 @@ const styleOf = (name: string) => CATEGORY_STYLE[name] ?? DEFAULT_STYLE;
 export const BulkImportHub: React.FC<BulkImportHubProps> = ({ onSelectImportType }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('All');
+  // Section access: the donut and the activity table share a row; alone, either takes the full width.
+  const showCategories = useSectionVisible('import', 'import-categories');
+  const showActivity = useSectionVisible('import', 'recent-activity');
 
   // Filtered import types based on search and category
   const filteredImportTypes = useMemo(() => {
@@ -166,14 +170,17 @@ export const BulkImportHub: React.FC<BulkImportHubProps> = ({ onSelectImportType
 
       <PageBody>
         {/* Template reminder */}
+        <AccessSection view="import" id="template-notice">
         <div className="cc-card cc-text p-3 sm:p-4 text-xs flex items-start gap-2.5" style={{ backgroundColor: 'var(--cc-accent-soft)', borderColor: 'var(--cc-accent-border)' }}>
           <Info className="cc-accent w-4 h-4 shrink-0 mt-0.5" />
           <p className="flex-1 leading-relaxed">
             <strong className="cc-title font-semibold">Always download and use the official template before uploading:</strong> Each data category contains specific mandatory headers, statutory data formats (dates, PAN, Aadhaar, salary components), and validation constraints. Choose an import type below to download its official template.
           </p>
         </div>
+        </AccessSection>
 
         {/* KPI cards */}
+        <AccessSection view="import" id="kpi-cards">
         <div className="cc-grid grid-cols-2 xl:grid-cols-4">
           <KpiCard onClick={() => kd.toggle('categories')} active={kd.isActive('categories')} label="Categories" value={totalCategories} detail="Enterprise operations" icon={Layers} tone="info" />
           <KpiCard onClick={() => kd.toggle('workflows')} active={kd.isActive('workflows')} label="Import Workflows" value={totalImportTypes} detail="Ready for Excel ingestion" icon={Workflow} tone="good" />
@@ -181,15 +188,20 @@ export const BulkImportHub: React.FC<BulkImportHubProps> = ({ onSelectImportType
           <KpiCard onClick={() => kd.toggle('accuracy')} active={kd.isActive('accuracy')} label="Engine Accuracy" value="98.4%" detail="Pre-flight validation rate" icon={Gauge} tone="teal" />
         </div>
         <KpiDetailPanel detail={kdDetail} onClose={kd.close} />
+        </AccessSection>
 
         {/* Donut + recent activity */}
-        <div className="cc-grid grid-cols-1 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+        {(showCategories || showActivity) && (
+        <div className={`cc-grid grid-cols-1 ${showCategories && showActivity ? 'xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]' : ''}`}>
+          {showCategories && (
           <SectionCard title="Import Categories" subtitle="Import workflows available per category">
             <div className="flex-1 flex items-center justify-center">
               <DonutChart slices={donutSlices} total={totalImportTypes} caption="workflows" ariaLabel="Import workflows by category" />
             </div>
           </SectionCard>
+          )}
 
+          {showActivity && (
           <SectionCard
             title="Recent Global Import Activity"
             subtitle="System-wide audit trail of Excel imports processed across all modules"
@@ -245,9 +257,12 @@ export const BulkImportHub: React.FC<BulkImportHubProps> = ({ onSelectImportType
               </table>
             </div>
           </SectionCard>
+          )}
         </div>
+        )}
 
         {/* Category tabs + search */}
+        <AccessSection view="import" id="import-workflows">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <CategoryTabs tabs={tabs} value={selectedCategoryFilter} onChange={setSelectedCategoryFilter} />
           <div className="relative w-full lg:w-64 shrink-0">
@@ -317,6 +332,7 @@ export const BulkImportHub: React.FC<BulkImportHubProps> = ({ onSelectImportType
             </SectionCard>
           );
         })}
+        </AccessSection>
       </PageBody>
     </div>
   );

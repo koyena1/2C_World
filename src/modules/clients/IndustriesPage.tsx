@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { INDUSTRY_CATEGORIES, TEMPLATE_STATUSES, type Industry, type IndustryCategory, type MasterStatus } from '../../data/mockClientData';
 import { clientService, useClientData } from './clientStore';
 import { TemplateDialog, TemplateStatusChip } from './IndustryTemplateParts';
@@ -144,6 +145,7 @@ export const IndustriesPage: React.FC = () => {
         subtitle="Industry master and default templates (compliance, BGV, safety, onboarding)"
         actions={
           <>
+            <AccessSection view="client-industries" id="export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -151,20 +153,26 @@ export const IndustriesPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
+            <AccessSection view="client-industries" id="add-industry">
             <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
               <Plus className="w-3.5 h-3.5" /> Add New Industry Type
             </button>
+            </AccessSection>
           </>
         }
       />
       <PageBody>
+        <AccessSection view="client-industries" id="kpis">
         <KpiGrid>
           <KpiCard label="Total industries" value={String(data.industries.length)} detail="In the master" icon={Layers} tone="info" />
           <KpiCard label="Active" value={String(active)} detail={`${data.industries.length - active} inactive · hidden from client forms`} icon={CheckCircle2} tone="good" />
           <KpiCard label="Templates" value={String(withTpl)} detail={`${activeTpl} active · ${withTpl - activeTpl} draft or inactive`} icon={ClipboardList} tone="warn" />
           <KpiCard label="In use" value={String(mapped)} detail={`${data.clients.length} clients mapped`} icon={Factory} tone="violet" />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="client-industries" id="industry-master">
         <SectionCard title="Industry master" subtitle="Add, edit and activate or deactivate industry types">
           <FilterBar className="lg:grid-cols-4">
             <SearchBox value={search} onChange={setSearch} placeholder="Search industry or description" />
@@ -240,6 +248,7 @@ export const IndustriesPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="industries" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <IndustryDialog industry={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} />}

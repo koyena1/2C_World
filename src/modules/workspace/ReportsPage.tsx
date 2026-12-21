@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { Chip } from '../dashboard/command-center/shared';
 import type { Candidate, KycRecord } from '../../types/onboarding';
 import { ActionBtn, EmptyRow, exportRowsCsv, Field, FilterBar, FormError, Modal, PagerBar, RowActions, SearchBox, usePaging, formatDate } from '../clients/ClientUi';
@@ -131,17 +132,21 @@ const EndOfContracts: React.FC<{ people: Candidate[] }> = ({ people }) => {
   );
 };
 
+const REPORT_TABS = [{ value: 'joiners', label: 'New Joiner Tracker' }, { value: 'uan', label: 'UAN Not Updated' }, { value: 'eoc', label: 'End of Contracts' }];
+
 export const ReportsPage: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
   const [tab, setTab] = useState('joiners');
+  const tabs = useVisibleTabs('reports', REPORT_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const { message, showToast, hideToast } = useToast(3500);
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader icon={BarChart3} title="Onboarding Reports" subtitle="New joiner tracker, UAN not updated and end-of-contract reports" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'joiners', label: 'New Joiner Tracker' }, { value: 'uan', label: 'UAN Not Updated' }, { value: 'eoc', label: 'End of Contracts' }]} value={tab} onChange={setTab} />
-        {tab === 'joiners' && <NewJoinerTracker people={candidates} />}
-        {tab === 'uan' && <UanNotUpdated people={candidates} onToast={showToast} />}
-        {tab === 'eoc' && <EndOfContracts people={candidates} />}
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        {activeTab === 'joiners' && <NewJoinerTracker people={candidates} />}
+        {activeTab === 'uan' && <UanNotUpdated people={candidates} onToast={showToast} />}
+        {activeTab === 'eoc' && <EndOfContracts people={candidates} />}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

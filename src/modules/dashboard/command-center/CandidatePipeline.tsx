@@ -1,5 +1,4 @@
 import React from 'react';
-import { Workflow } from 'lucide-react';
 import type { PipelineStageMetric, StatusSlice } from '../dashboard.metrics';
 import { SectionCard } from './shared';
 import { countAt, itemProgress, useRevealTimeline } from '../../../hooks/useRevealTimeline';
@@ -31,39 +30,37 @@ export const CandidatePipeline: React.FC<CandidatePipelineProps> = ({ stages, st
     <SectionCard
       title="Candidate Pipeline"
       subtitle="Onboarding flow, conversion and drop-off"
-      className="order-3 xl:order-none"
-      action={
-        <span className="tone-info tone-chip w-8 h-8 rounded-lg flex items-center justify-center shrink-0" aria-hidden>
-          <Workflow className="w-4 h-4" />
-        </span>
-      }
+      className="order-3 xl:order-none xl:col-span-4"
     >
       <div ref={ref}>
-      <ol className="space-y-3.5">
+      {/* Centered funnel: each bar's width is the stage count as a share of everyone added. */}
+      <ol className="space-y-2" aria-label="Onboarding funnel">
         {stages.map((stage, i) => {
           const p = itemProgress(elapsed, i, STAGGER_MS, DURATION_MS);
-          const width = Math.min(100, Math.max(0, stage.pct)) * p;
+          const full = Math.min(100, Math.max(0, stage.pct));
+          const width = done ? full : full * p;
           return (
-          <li key={stage.id} style={done ? undefined : { opacity: Math.min(1, p * 2.5), transform: `translateY(${(1 - p) * 8}px)` }}>
-            <div className="flex items-baseline justify-between gap-2 mb-1.5 text-xs">
-              <span className="cc-text font-semibold flex items-center gap-2 min-w-0">
-                <span className="cc-muted tabular-nums w-4 shrink-0">{i + 1}</span>
-                <span className="truncate">{stage.label}</span>
-              </span>
-              <span className="cc-muted tabular-nums whitespace-nowrap">
-                <span className="cc-title font-bold">{countAt(stage.count, p)}</span> ({countAt(stage.pct, p)}%)
-              </span>
-            </div>
+          <li
+            key={stage.id}
+            className="grid grid-cols-[5.5rem_minmax(0,1fr)_4.25rem] items-center gap-2.5 text-xs"
+            style={done ? undefined : { opacity: Math.min(1, p * 2.5), transform: `translateY(${(1 - p) * 8}px)` }}
+          >
+            <span className="cc-text font-semibold truncate" title={stage.label}>{stage.label}</span>
             <div
-              className={`cc-track h-2 rounded-full overflow-hidden tone-${stage.tone}`}
-              role="progressbar"
-              aria-valuenow={Math.round(stage.pct)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`${stage.label}: ${stage.count} of ${total}`}
+              className="relative h-7 flex justify-center"
+              role="img"
+              aria-label={`${stage.label}: ${stage.count} of ${total} (${stage.pct}%)`}
+              title={`${stage.label}: ${stage.count} of ${total} (${stage.pct}%)`}
             >
-              <div className={`tone-fill h-full rounded-full${done ? ' transition-[width] duration-500' : ''}`} style={{ width: `${done ? Math.min(100, Math.max(0, stage.pct)) : width}%` }} />
+              <div
+                className={`tone-${stage.tone} tone-fill h-full rounded-md${done ? ' transition-[width] duration-500' : ''}`}
+                style={{ width: `${width}%`, minWidth: stage.count > 0 ? 4 : 0 }}
+              />
             </div>
+            <span className="text-right tabular-nums whitespace-nowrap">
+              <span className="cc-title font-bold">{countAt(stage.count, p)}</span>{' '}
+              <span className="cc-muted">{countAt(stage.pct, p)}%</span>
+            </span>
           </li>
           );
         })}

@@ -52,6 +52,7 @@ import { LinkCandidateAccountModal } from './LinkCandidateAccountModal';
 import { EditClientMappingModal } from './EditClientMappingModal';
 
 import { useToast } from '../../hooks/useToast';
+import { useHiddenSectionIds } from '../../access/sectionAccess';
 import { PageHeader } from '../../components/page/PageHeader';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
@@ -106,6 +107,10 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
   const [activeSection, setActiveSection] = useState<UserSettingsTab>(
     currentUserRole === 'HR' ? 'my-access' : initialActiveTab
   );
+
+  // Section access (User Settings > Menu): tabs hidden for the active role. The Menu tab itself is never hidden.
+  const hiddenSections = useHiddenSectionIds('usersettings');
+  const isSectionShown = (v: string) => v === 'menu-access' || !hiddenSections.has(v);
 
   // Selection for Permission Matrix
   const [selectedRoleForMatrix, setSelectedRoleForMatrix] = useState<string>('Admin');
@@ -502,6 +507,23 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
     showToast(`Permission key "${target.technicalKey}" removed from registry.`);
   };
 
+  const settingsTabs = [
+    { value: 'users', label: 'Users & Access' },
+    { value: 'roles', label: 'Roles' },
+    { value: 'matrix', label: 'Permission Matrix' },
+    { value: 'registry', label: 'Permission Registry' },
+    { value: 'menu-access', label: 'Menu' },
+    { value: 'clients', label: 'Client Access Mapping' },
+    { value: 'my-access', label: 'My Access' },
+    ...(currentUserRole !== 'HR' ? [{ value: 'audit', label: 'Access Audit Log' }] : []),
+    ...(switchAccess !== 'none' ? [{ value: 'switch-mapping', label: 'Switch Mapping' }] : []),
+    ...(exportAccess !== 'none' ? [{ value: 'export-permissions', label: 'OB Data Export' }] : []),
+    ...(fileSizeAccess !== 'none' ? [{ value: 'document-rules', label: 'Document Rules' }] : []),
+    ...(signatureAccess !== 'none' ? [{ value: 'client-features', label: 'Client Features' }] : []),
+  ].filter((t) => isSectionShown(t.value));
+  // A hidden tab falls back to the first visible one (Menu is always visible).
+  const currentSection: UserSettingsTab = isSectionShown(activeSection) ? activeSection : ((settingsTabs[0]?.value ?? 'menu-access') as UserSettingsTab);
+
   return (
     <div className="flex-1 min-h-screen flex flex-col transition-colors duration-150 text-slate-900 dark:text-slate-100">
       {/* Toast Notification */}
@@ -565,25 +587,12 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
       {/* Main Content Body */}
       <div className="cc-container cc-stack py-5">
         <CategoryTabs
-          value={activeSection}
+          value={currentSection}
           onChange={(v) => setActiveSection(v as typeof activeSection)}
-          tabs={[
-            { value: 'users', label: 'Users & Access' },
-            { value: 'roles', label: 'Roles' },
-            { value: 'matrix', label: 'Permission Matrix' },
-            { value: 'registry', label: 'Permission Registry' },
-            { value: 'menu-access', label: 'Menu' },
-            { value: 'clients', label: 'Client Access Mapping' },
-            { value: 'my-access', label: 'My Access' },
-            ...(currentUserRole !== 'HR' ? [{ value: 'audit', label: 'Access Audit Log' }] : []),
-            ...(switchAccess !== 'none' ? [{ value: 'switch-mapping', label: 'Switch Mapping' }] : []),
-            ...(exportAccess !== 'none' ? [{ value: 'export-permissions', label: 'OB Data Export' }] : []),
-            ...(fileSizeAccess !== 'none' ? [{ value: 'document-rules', label: 'Document Rules' }] : []),
-            ...(signatureAccess !== 'none' ? [{ value: 'client-features', label: 'Client Features' }] : []),
-          ]}
+          tabs={settingsTabs}
         />
         {/* 1. USERS & ACCESS */}
-        {activeSection === 'users' && (
+        {currentSection === 'users' && (
           <UsersAndAccessSection
             users={users}
             currentUserRole={currentUserRole}
@@ -599,7 +608,7 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
         )}
 
         {/* 2. ROLES */}
-        {activeSection === 'roles' && (
+        {currentSection === 'roles' && (
           <RolesSection
             roles={roles}
             currentUserRole={currentUserRole}
@@ -614,7 +623,7 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
         )}
 
         {/* 3. PERMISSION MATRIX */}
-        {activeSection === 'matrix' && (
+        {currentSection === 'matrix' && (
           <PermissionMatrixSection
             roles={roles}
             selectedRoleName={selectedRoleForMatrix}
@@ -627,7 +636,7 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
         )}
 
         {/* 4. PERMISSION REGISTRY */}
-        {activeSection === 'registry' && (
+        {currentSection === 'registry' && (
           <PermissionRegistrySection
             permissions={rawPermissions}
             currentUserRole={currentUserRole}
@@ -638,10 +647,10 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
         )}
 
         {/* MENU ACCESS (Dev HRMS: User Management > Menu) */}
-        {activeSection === 'menu-access' && <MenuAccessSection roles={roles} currentUserRole={currentUserRole} onShowToast={showToast} />}
+        {currentSection === 'menu-access' && <MenuAccessSection roles={roles} currentUserRole={currentUserRole} onShowToast={showToast} />}
 
         {/* 5. CLIENT ACCESS MAPPING */}
-        {activeSection === 'clients' && (
+        {currentSection === 'clients' && (
           <ClientAccessMappingSection
             users={users}
             currentUserRole={currentUserRole}
@@ -651,20 +660,20 @@ export const UserSettingsModule: React.FC<UserSettingsModuleProps> = ({
         )}
 
         {/* 6. MY ACCESS */}
-        {activeSection === 'my-access' && (
+        {currentSection === 'my-access' && (
           <MyAccessSection
             currentUser={currentUserObj}
             roleDefinition={currentUserRole === 'Super Admin' ? roles[0] : currentUserRole === 'Admin' ? adminRoleDef : hrRoleDef}
           />
         )}
 
-        {activeSection === 'switch-mapping' && switchAccess !== 'none' && <SwitchMappingSection onShowToast={showToast} />}
-        {activeSection === 'export-permissions' && exportAccess !== 'none' && <ExportPermissionsSection onShowToast={showToast} />}
-        {activeSection === 'document-rules' && fileSizeAccess !== 'none' && <DocumentRulesSection onShowToast={showToast} />}
-        {activeSection === 'client-features' && signatureAccess !== 'none' && <ClientFeaturesSection onShowToast={showToast} />}
+        {currentSection === 'switch-mapping' && switchAccess !== 'none' && <SwitchMappingSection onShowToast={showToast} />}
+        {currentSection === 'export-permissions' && exportAccess !== 'none' && <ExportPermissionsSection onShowToast={showToast} />}
+        {currentSection === 'document-rules' && fileSizeAccess !== 'none' && <DocumentRulesSection onShowToast={showToast} />}
+        {currentSection === 'client-features' && signatureAccess !== 'none' && <ClientFeaturesSection onShowToast={showToast} />}
 
         {/* 7. ACCESS AUDIT LOG */}
-        {activeSection === 'audit' && (
+        {currentSection === 'audit' && (
           <AccessAuditLogSection
             logs={auditLogs}
           />

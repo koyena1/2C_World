@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { useRole } from '../../context/RoleContext';
 import { todayIso } from '../../utils/today';
 import { clientName, useClientData } from '../clients/clientStore';
@@ -284,6 +285,7 @@ export const PricingRulesPage: React.FC = () => {
         subtitle="Pricing & Subsidy Rules: client-wise fees, markups, NAPS stipend and DBT rules"
         actions={
           <>
+            <AccessSection view="contracts" id="pricing-export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -297,22 +299,28 @@ export const PricingRulesPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             {canManage && (
+              <AccessSection view="contracts" id="pricing-add">
               <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
                 <Plus className="w-3.5 h-3.5" /> Add Rule
               </button>
+              </AccessSection>
             )}
           </>
         }
       />
       <PageBody>
+        <AccessSection view="contracts" id="pricing-kpis">
         <KpiGrid>
           <KpiCard label="Total rules" value={String(pricing.length)} detail={`${RULE_TYPES.length} rule types`} icon={BadgePercent} tone="info" />
           <KpiCard label="Active now" value={String(count('Active'))} detail={`${count('Inactive')} inactive`} icon={CheckCircle2} tone="good" onClick={() => setState('Active')} active={state === 'Active'} />
           <KpiCard label="Scheduled / expired" value={String(count('Scheduled') + count('Expired'))} detail={`${count('Scheduled')} scheduled · ${count('Expired')} expired`} icon={CalendarClock} tone="warn" onClick={() => setState(count('Scheduled') ? 'Scheduled' : 'Expired')} />
           <KpiCard label="Clients configured" value={String(clientsConfigured)} detail={`of ${data.clients.filter((c) => c.status === 'Active').length} active clients`} icon={Users} tone="violet" />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="contracts" id="pricing-table">
         <SectionCard title="Pricing & Subsidy Rules" subtitle="Off-role markup, per-employee and replacement fees, NAPS stipend and admin fee, and DBT rules">
           <FilterBar className="lg:grid-cols-4">
             <SearchBox value={search} onChange={setSearch} placeholder="Search client, rule or condition" />
@@ -410,6 +418,7 @@ export const PricingRulesPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="rules" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <RuleDialog rule={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} />}

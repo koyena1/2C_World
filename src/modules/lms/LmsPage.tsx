@@ -8,6 +8,7 @@ import { useFeatureAccess, useRole } from '../../context/RoleContext';
 import { logAudit } from '../hr-ops/auditStore';
 import { FIELD } from '../hr-ops/formStyles';
 import { setLmsConfig, useServices } from '../hr-ops/servicesStore';
+import { AccessSection } from '../../access/sectionAccess';
 
 const isValidUrl = (v: string) => /^https:\/\/[^\s/$.?#][^\s]*\.[^\s]{2,}$/i.test(v.trim());
 
@@ -59,6 +60,7 @@ export const LmsPage: React.FC = () => {
       />
 
       <div className="cc-container cc-stack py-5">
+        <AccessSection view="lms" id="redirect-status">
         <div className={`tone-chip ${lms.enabled ? 'tone-good' : 'tone-warn'} rounded-xl p-3 text-xs`}>
           <p className="font-semibold">{lms.enabled ? 'Redirect is set up' : 'Redirect not set up yet'}</p>
           <p className="mt-0.5 opacity-90">
@@ -69,7 +71,9 @@ export const LmsPage: React.FC = () => {
                 : 'An Admin needs to enter the LMS address before it can be opened.'}
           </p>
         </div>
+        </AccessSection>
 
+        <AccessSection view="lms" id="redirect-settings">
         <SectionCard
           title="Redirect settings"
           subtitle="Where the OB Portal sends users"
@@ -112,7 +116,9 @@ export const LmsPage: React.FC = () => {
             </label>
           </div>
         </SectionCard>
+        </AccessSection>
 
+        <AccessSection view="lms" id="how-it-works">
         <SectionCard title="How the redirect works">
           <ol className="cc-muted text-xs list-decimal pl-5 space-y-1">
             <li>The user clicks Open LMS in the OB Portal.</li>
@@ -120,6 +126,7 @@ export const LmsPage: React.FC = () => {
             <li>The LMS opens in a new tab with the user's courses.</li>
           </ol>
         </SectionCard>
+        </AccessSection>
       </div>
       <Toast message={message} onClose={hideToast} />
     </div>

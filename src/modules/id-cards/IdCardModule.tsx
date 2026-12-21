@@ -40,6 +40,7 @@ import { EditCandidateDialog, Field, Modal } from '../directory/CandidateActionD
 import { issueCards, recordUse, REISSUE_REASONS, useIdCardRecords, type IdCardRecord } from './idCardStore';
 import { a4SheetsPdf, cardsPdf, cardsZip, downloadBlob, fileStem, printCards, renderMany, SHEET_PER_PAGE, type ExportCard } from './idCardExport';
 import { IdCardImportPanel } from './IdCardImportPanel';
+import { AccessSection, useVisibleTabs } from '../../access/sectionAccess';
 import { IdCardTemplatesPanel } from '../workspace/TemplateSetupPanels';
 import { drawCardBack, drawCardFront, employeeIdOf, fileToPhotoDataUrl, fullName, idCardIssues, loadPhoto, renderCard } from './idCardRender';
 
@@ -402,7 +403,7 @@ export const IdCardModule: React.FC<IdCardModuleProps> = ({ candidates, onCandid
   const { message, showToast } = useToast(3500);
   const records = useIdCardRecords();
 
-  const [tab, setTab] = useState<Tab>('generate');
+  const [selectedTab, setTab] = useState<Tab>('generate');
   const [query, setQuery] = useState('');
   const [client, setClient] = useState('');
   const [location, setLocation] = useState('');
@@ -610,30 +611,40 @@ export const IdCardModule: React.FC<IdCardModuleProps> = ({ candidates, onCandid
   const selectedIssued = issuedFor(selectedCandidates).length;
   const bulkDisabled = !canManage || selectedCandidates.length === 0 || busy !== null;
 
+  // Section access: each tab can be hidden per role; a hidden active tab falls back to the first visible one.
+  const visibleTabs = useVisibleTabs('id-cards', [
+    { value: 'generate', label: 'Generate Cards', count: filtered.length },
+    { value: 'history', label: 'ID Card History', count: records.length },
+    { value: 'templates', label: 'Card Templates' },
+  ]);
+  const tab = (visibleTabs.some((t) => t.value === selectedTab) ? selectedTab : visibleTabs[0]?.value) as Tab | undefined;
+
   return (
     <>
       <PageHeader icon={IdCard} title="ID Card Builder" subtitle="Generate, download and print employee ID cards in bulk" badge={!canManage ? <Chip tone="muted"><Lock className="w-3 h-3 mr-1" aria-hidden />View only</Chip> : undefined} />
       <PageBody>
+        <AccessSection view="id-cards" id="kpi-cards">
         <div className="cc-grid grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Candidates" value={stats.total} detail="Eligible for an ID card" icon={Users} tone="info" onClick={() => setCardFilter('all')} active={cardFilter === 'all'} />
           <KpiCard label="Not generated" value={stats.total - stats.issued} detail="No active card yet" icon={Clock} tone="warn" onClick={() => setCardFilter(cardFilter === 'not-generated' ? 'all' : 'not-generated')} active={cardFilter === 'not-generated'} />
           <KpiCard label="Cards issued" value={stats.issued} detail={`${records.length} in history`} icon={CheckCircle2} tone="good" onClick={() => setCardFilter(cardFilter === 'issued' ? 'all' : 'issued')} active={cardFilter === 'issued'} />
           <KpiCard label="Needs attention" value={stats.attention} detail="Missing photo or details" icon={AlertTriangle} tone="bad" onClick={() => setCardFilter(cardFilter === 'attention' ? 'all' : 'attention')} active={cardFilter === 'attention'} />
         </div>
+        </AccessSection>
 
+        {tab && (
         <CategoryTabs
           value={tab}
           onChange={(v) => setTab(v as Tab)}
-          tabs={[
-            { value: 'generate', label: 'Generate Cards', count: filtered.length },
-            { value: 'history', label: 'ID Card History', count: records.length },
-            { value: 'templates', label: 'Card Templates' },
-          ]}
+          tabs={visibleTabs}
         />
+        )}
 
-        {tab === 'templates' ? <IdCardTemplatesPanel /> : tab === 'generate' ? (
+        {!tab ? null : tab === 'templates' ? <IdCardTemplatesPanel /> : tab === 'generate' ? (
           <>
+          <AccessSection view="id-cards" id="excel-import">
           <IdCardImportPanel candidates={candidates} canManage={canManage} onCandidateUpdate={onCandidateUpdate} notify={showToast} onViewHistory={() => setTab('history')} />
+          </AccessSection>
           <SectionCard title="Select candidates" subtitle="Search, filter and select the candidates to generate ID cards for">
             {/* ---- search + filters: full-width search; filters collapse into a panel below md ---- */}
             <div className="flex flex-col gap-2.5 mb-3 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,3fr)] lg:items-center">

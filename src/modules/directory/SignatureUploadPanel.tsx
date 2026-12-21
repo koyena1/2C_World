@@ -15,18 +15,29 @@ import {
 } from '../../data/mockSignatureData';
 
 /** Splits template text on {{variables}}; unresolved ones are highlighted. */
+/**
+ * Renders a template: {{variable}} slots become the candidate's value (bold), or a red marker when there is no data.
+ * Light inline formatting from the Letter Builder editor is supported: **bold**, *italic*, __underline__.
+ */
+const LETTER_TOKEN = /(\{\{\s*\w+\s*\}\}|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*)/g;
+
 export const renderLetterBody = (body: string, resolve: (key: string) => string | undefined): React.ReactNode[] =>
-  body.split(/(\{\{\s*\w+\s*\}\})/g).map((part, i) => {
-    const m = part.match(/^\{\{\s*(\w+)\s*\}\}$/);
-    if (!m) return <React.Fragment key={i}>{part}</React.Fragment>;
-    const value = resolve(m[1]);
-    return value ? (
-      <strong key={i}>{value}</strong>
-    ) : (
-      <mark key={i} className="tone-bad tone-chip rounded px-1 font-mono text-[11px]" title="No data for this variable">
-        {`{{${m[1]}}}`}
-      </mark>
-    );
+  body.split(LETTER_TOKEN).map((part, i) => {
+    const v = part.match(/^\{\{\s*(\w+)\s*\}\}$/);
+    if (v) {
+      const value = resolve(v[1]);
+      return value ? (
+        <strong key={i}>{value}</strong>
+      ) : (
+        <mark key={i} className="tone-bad tone-chip rounded px-1 font-mono text-[11px]" title="No data for this variable">
+          {`{{${v[1]}}}`}
+        </mark>
+      );
+    }
+    if (/^\*\*[^*\n]+\*\*$/.test(part)) return <strong key={i}>{renderLetterBody(part.slice(2, -2), resolve)}</strong>;
+    if (/^__[^_\n]+__$/.test(part)) return <u key={i}>{renderLetterBody(part.slice(2, -2), resolve)}</u>;
+    if (/^\*[^*\n]+\*$/.test(part)) return <em key={i}>{renderLetterBody(part.slice(1, -1), resolve)}</em>;
+    return <React.Fragment key={i}>{part}</React.Fragment>;
   });
 
 interface LetterDocumentProps {

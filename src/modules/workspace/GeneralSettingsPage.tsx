@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { Field, FormError, Switch } from '../clients/ClientUi';
 
 interface Settings {
@@ -26,8 +27,12 @@ const defaults = (): Settings => ({
 
 let saved: Settings = defaults();
 
+const SETTINGS_TABS = [{ value: 'general', label: 'General Setting' }, { value: 'email', label: 'Email Setting' }, { value: 'captcha', label: 'Google reCAPTCHA' }, { value: 'fields', label: 'Client Form Field Global Setting' }];
+
 export const GeneralSettingsPage: React.FC = () => {
   const [tab, setTab] = useState('general');
+  const tabs = useVisibleTabs('general-settings', SETTINGS_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const [s, setS] = useState<Settings>(saved);
   const [error, setError] = useState<string | null>(null);
   const { message, showToast, hideToast } = useToast(3500);
@@ -36,17 +41,17 @@ export const GeneralSettingsPage: React.FC = () => {
 
   const save = () => {
     const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (tab === 'general') {
+    if (activeTab === 'general') {
       if (!s.siteName.trim()) return setError('Site name is required.');
       if (!email.test(s.supportEmail)) return setError('Enter a valid support email.');
       if (!(Number(s.sessionMinutes) >= 5)) return setError('Session timeout must be at least 5 minutes.');
     }
-    if (tab === 'email') {
+    if (activeTab === 'email') {
       if (!s.smtpHost.trim()) return setError('SMTP host is required.');
       if (!(Number(s.smtpPort) > 0 && Number(s.smtpPort) < 65536)) return setError('SMTP port must be between 1 and 65535.');
       if (!email.test(s.fromEmail)) return setError('Enter a valid from email.');
     }
-    if (tab === 'captcha' && s.captchaOn && (!s.siteKey.trim() || !s.secretKey.trim())) return setError('Site key and secret key are required while reCAPTCHA is on.');
+    if (activeTab === 'captcha' && s.captchaOn && (!s.siteKey.trim() || !s.secretKey.trim())) return setError('Site key and secret key are required while reCAPTCHA is on.');
     setError(null);
     saved = s;
     showToast('Settings saved.');
@@ -61,9 +66,9 @@ export const GeneralSettingsPage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Settings2} title="General Settings" subtitle="Site, email, security and global candidate-form settings" actions={<button type="button" className="cc-btn cc-btn-primary" disabled={!dirty} onClick={save}><Save className="w-3.5 h-3.5" /> Save{dirty ? ' changes' : ''}</button>} />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'general', label: 'General Setting' }, { value: 'email', label: 'Email Setting' }, { value: 'captcha', label: 'Google reCAPTCHA' }, { value: 'fields', label: 'Client Form Field Global Setting' }]} value={tab} onChange={(t) => { setTab(t); setError(null); }} />
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={(t) => { setTab(t); setError(null); }} />}
         <FormError message={error} />
-        {tab === 'general' && (
+        {activeTab === 'general' && (
           <SectionCard title="General" subtitle="Applies to every client and user">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {text('Site name', 'siteName')}
@@ -83,7 +88,7 @@ export const GeneralSettingsPage: React.FC = () => {
             </div>
           </SectionCard>
         )}
-        {tab === 'email' && (
+        {activeTab === 'email' && (
           <SectionCard title="Outgoing email (SMTP)" subtitle="Used for invitations, OTPs and notifications" action={<button type="button" className="cc-btn cc-btn-secondary" onClick={() => (s.smtpHost && s.fromEmail ? showToast(`Test email queued to ${s.fromEmail}.`) : setError('Fill the SMTP host and from email first.'))}><SendHorizontal className="w-3.5 h-3.5" /> Send test email</button>}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {text('SMTP host', 'smtpHost')}
@@ -101,7 +106,7 @@ export const GeneralSettingsPage: React.FC = () => {
             <p className="cc-muted text-[11px] mt-3 flex items-center gap-1.5"><Mail className="w-3 h-3" /> Email templates are managed under Email, SMS &amp; WhatsApp.</p>
           </SectionCard>
         )}
-        {tab === 'captcha' && (
+        {activeTab === 'captcha' && (
           <SectionCard title="Google reCAPTCHA" subtitle="Protects the candidate and client login pages from bots">
             <div className="flex items-center justify-between gap-3 mb-4 rounded-lg border p-3 [border-color:var(--cc-divider)]">
               <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-emerald-500" /><div><p className="cc-title text-xs font-semibold">Enable reCAPTCHA</p><p className="cc-muted text-[11px]">Turn off only for testing.</p></div></div>
@@ -110,7 +115,7 @@ export const GeneralSettingsPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{text('Site key', 'siteKey')}{text('Secret key', 'secretKey', { type: 'password' })}</div>
           </SectionCard>
         )}
-        {tab === 'fields' && (
+        {activeTab === 'fields' && (
           <SectionCard title="Candidate form fields" subtitle="Default visibility and requirement for every client; a client can override these in its own settings">
             <div className="cc-table-wrap">
               <table className="cc-table min-w-[520px]">

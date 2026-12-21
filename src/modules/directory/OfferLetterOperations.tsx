@@ -60,11 +60,14 @@ import { SelectMenu } from '../../components/ui/SelectMenu';
 import { TrendBadge } from '../../components/page/TrendBadge';
 import { addDays, stockTrend } from '../../utils/trends';
 import { DASHBOARD_REFERENCE_DATE } from '../dashboard/dashboard.metrics';
+import { AccessSection } from '../../access/sectionAccess';
 
 interface OfferLetterOperationsProps {
   onOpenCandidate360?: (candidate: Candidate | string) => void;
   onShowToast?: (message: string) => void;
   fullCandidateList?: Candidate[];
+  /** Section tabs shown in the page header (Letter Builder tabs). */
+  headerTabs?: React.ReactNode;
 }
 
 /** Compact icon-only row action: fixed 32px square with a hover / focus tooltip. */
@@ -106,6 +109,7 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
   onOpenCandidate360,
   onShowToast,
   fullCandidateList = [],
+  headerTabs,
 }) => {
   const { isDark } = useTheme();
 
@@ -689,10 +693,12 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
 
       {/* Header strip: title + description, with Export CSV beside them */}
       <PageHeader
+        tabs={headerTabs}
         icon={FileText}
         title="Letter Builder"
         subtitle="Generate, dispatch and track letters across all candidates"
         actions={
+          <AccessSection view="offer-letters" id="export-csv">
           <button
             onClick={handleExportCsv}
             type="button"
@@ -702,6 +708,7 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
             <Download className="w-3.5 h-3.5 text-purple-500" />
             <span>Export CSV</span>
           </button>
+          </AccessSection>
         }
       />
 
@@ -710,6 +717,7 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
       {/* ========================================================================= */}
       {/* STATUS OVERVIEW: four clickable cards that filter the table               */}
       {/* ========================================================================= */}
+      <AccessSection view="offer-letters" id="status-overview">
       <section aria-label="Offer letter status overview" className="cc-grid grid-cols-2 xl:grid-cols-4">
         {summaryCards.map((card, cardIndex) => {
           const active = filters.statusCardFilter === card.key;
@@ -776,10 +784,12 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
           );
         })}
       </section>
+      </AccessSection>
 
       {/* ========================================================================= */}
       {/* SEARCH & FILTERS: one structured section                                  */}
       {/* ========================================================================= */}
+      <AccessSection view="offer-letters" id="search-filters">
       <section aria-label="Search and filters" className="cc-card p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -1166,10 +1176,12 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
           </div>
         )}
       </section>
+      </AccessSection>
 
       {/* ========================================================================= */}
       {/* CANDIDATE TABLE: grouped columns (Candidate | Offer Letter | Actions)     */}
       {/* ========================================================================= */}
+      <AccessSection view="offer-letters" id="letters-table">
       <div ref={tableRef} className="cc-card overflow-hidden scroll-mt-6">
         <div className="px-4 py-3 border-b border-[color:var(--cc-divider)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -1311,9 +1323,10 @@ export const OfferLetterOperations: React.FC<OfferLetterOperationsProps> = ({
           </table>
         </div>
       </div>
+      </AccessSection>
 
       {/* ========================================================================= */}
-      {/* MODALS & DRAWERS                                                          */}
+      {/* MODALS & DRAWERS                                                         */}
       {/* ========================================================================= */}
       
       {/* 1. Formal Offer Letter Preview Modal */}

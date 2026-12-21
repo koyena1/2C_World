@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { Chip } from '../dashboard/command-center/shared';
 import type { Candidate } from '../../types/onboarding';
 import { ActionBtn, EmptyRow, exportRowsCsv, Field, FilterBar, FormError, Modal, PagerBar, RowActions, usePaging, formatDate } from '../clients/ClientUi';
@@ -192,15 +193,19 @@ const CreatedRequests: React.FC<{ candidates: Candidate[]; onToast: (m: string) 
   );
 };
 
+const DOC_REQUEST_TABS = [{ value: 'create', label: 'Create Request' }, { value: 'created', label: 'Created Request' }];
+
 export const DocumentRequestPage: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
   const [tab, setTab] = useState('create');
+  const tabs = useVisibleTabs('doc-requests', DOC_REQUEST_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const { message, showToast, hideToast } = useToast(3500);
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader icon={FileStack} title="Bulk Doc Download" subtitle="Ask for candidate documents in bulk, get approval, then download" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'create', label: 'Create Request' }, { value: 'created', label: 'Created Request' }]} value={tab} onChange={setTab} />
-        {tab === 'create' ? <CreateRequest candidates={candidates} onCreated={(m) => { showToast(m); setTab('created'); }} /> : <CreatedRequests candidates={candidates} onToast={showToast} />}
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        {activeTab === 'create' ? <CreateRequest candidates={candidates} onCreated={(m) => { showToast(m); setTab('created'); }} /> : activeTab === 'created' ? <CreatedRequests candidates={candidates} onToast={showToast} /> : null}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

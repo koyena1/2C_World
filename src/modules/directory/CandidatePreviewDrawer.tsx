@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, ExternalLink, ShieldCheck, AlertCircle, ChevronRight, Eye, Check, Copy, Pencil, BellRing, IdCard } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, AlertCircle, ChevronRight, Eye, Check, Copy, Pencil, BellRing, IdCard } from 'lucide-react';
 import { Candidate } from '../../types/onboarding';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { SectionCard } from '../../components/page/SectionCard';
@@ -18,6 +18,8 @@ interface CandidatePreviewDrawerProps {
   onUpdateCandidate?: (candidate: Candidate) => void;
   /** Shows a confirmation toast (notification sent, ID card generated ...). */
   onToast?: (message: string) => void;
+  /** Open straight into a dialog (e.g. 'edit' from the row's three-dot menu). */
+  initialDialog?: 'edit' | null;
 }
 
 /** An individual info tile: light-blue background + border on hover (.cc-card-hover), never on the section around it. */
@@ -39,11 +41,18 @@ export const CandidatePreviewDrawer: React.FC<CandidatePreviewDrawerProps> = ({
   onOpenKycWorkspace,
   onUpdateCandidate,
   onToast,
+  initialDialog = null,
 }) => {
   const { actor } = useRole();
   const [dialog, setDialog] = useState<'edit' | 'notify' | 'idcard' | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<DocumentPreviewData | null>(null);
+
+  // Each time a different candidate is opened, start with the requested dialog (or none).
+  useEffect(() => {
+    setDialog(candidate ? initialDialog : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidate?.id]);
 
   if (!candidate) return null;
 
@@ -273,16 +282,9 @@ export const CandidatePreviewDrawer: React.FC<CandidatePreviewDrawerProps> = ({
             <button type="button" onClick={onClose} className="cc-btn cc-btn-secondary w-full sm:w-auto">
               Close
             </button>
-            <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-2">
-              <button type="button" onClick={() => onOpenKycWorkspace(candidate)} className="cc-btn cc-btn-secondary w-full sm:w-auto">
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
-                <span>Open KYC Desk</span>
-              </button>
-              <button type="button" onClick={() => onOpenFullProfile(candidate)} className="cc-btn cc-btn-primary w-full sm:w-auto">
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Candidate 360</span>
-              </button>
-            </div>
+            <button type="button" onClick={() => onOpenFullProfile(candidate)} className="cc-btn cc-btn-primary w-full sm:w-auto">
+              Candidate Details
+            </button>
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import { cn } from '../../utils/cn';
+import { AccessSection } from '../../access/sectionAccess';
 import {
   BUSINESS_VERTICALS,
   COLLAR_TYPES,
@@ -328,6 +329,7 @@ export const ClientListPage: React.FC<{ onNavigate: (view: string) => void }> = 
         subtitle="Register and manage clients"
         actions={
           <>
+            <AccessSection view="clients" id="export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -341,20 +343,26 @@ export const ClientListPage: React.FC<{ onNavigate: (view: string) => void }> = 
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
+            <AccessSection view="clients" id="add-client">
             <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
               <Plus className="w-3.5 h-3.5" /> Add New Client
             </button>
+            </AccessSection>
           </>
         }
       />
       <PageBody>
+        <AccessSection view="clients" id="kpis">
         <KpiGrid>
           <KpiCard label="Total clients" value={String(data.clients.length)} detail={`${data.clients.filter((c) => c.entityType === 'Child').length} child entities`} icon={Building2} tone="info" />
           <KpiCard label="Active clients" value={String(active)} detail={`${data.clients.length - active} inactive`} icon={CheckCircle2} tone="good" />
           <KpiCard label="Verified" value={String(verified)} detail={`${data.clients.length - verified} awaiting verification`} icon={BadgeCheck} tone="violet" />
           <KpiCard label="Client locations" value={String(data.locations.length)} detail={`${data.vacancies.length} vacancies · ${data.spocs.length} SPOCs`} icon={MapPin} tone="teal" />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="clients" id="registered-clients">
         <SectionCard title="Registered clients" subtitle="Search, filter, view, edit and activate or deactivate clients">
           <FilterBar className="lg:grid-cols-5">
             <SearchBox value={search} onChange={setSearch} placeholder="Search client, entity or code" />
@@ -447,6 +455,7 @@ export const ClientListPage: React.FC<{ onNavigate: (view: string) => void }> = 
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="clients" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <ClientDialog client={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} onCreated={(id) => openOverview(id, 'edit')} />}

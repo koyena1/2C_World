@@ -8,6 +8,7 @@ import { KpiCard } from '../../components/page/KpiCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { Chip } from '../dashboard/command-center/shared';
 import { CLIENT_LIST } from '../../data/mockOnboardingData';
 import type { Candidate } from '../../types/onboarding';
@@ -249,8 +250,16 @@ const ReportTab: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
   );
 };
 
+const PAYSLIP_TABS = [
+  { value: 'templates', label: 'Create Payslip' },
+  { value: 'generate', label: 'Generate Payslip' },
+  { value: 'report', label: 'Payslip Report' },
+];
+
 export const PayslipsPage: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
   const [tab, setTab] = useState('templates');
+  const tabs = useVisibleTabs('payslips', PAYSLIP_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const { message, showToast, hideToast } = useToast(3500);
   const fields: FieldDef<PayslipTemplate>[] = [
     { key: 'client', label: 'Client', type: 'select', required: true, options: CLIENT_LIST },
@@ -262,16 +271,14 @@ export const PayslipsPage: React.FC<{ candidates: Candidate[] }> = ({ candidates
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Receipt} title="Payslips" subtitle="Payslip templates per client, bulk generation and the monthly payslip report" />
       <PageBody>
+        {tabs.length > 0 && (
         <CategoryTabs
-          tabs={[
-            { value: 'templates', label: 'Create Payslip' },
-            { value: 'generate', label: 'Generate Payslip' },
-            { value: 'report', label: 'Payslip Report' },
-          ]}
-          value={tab}
+          tabs={tabs}
+          value={activeTab}
           onChange={setTab}
         />
-        {tab === 'templates' && (
+        )}
+        {activeTab === 'templates' && (
           <MasterSection<PayslipTemplate>
             noun="payslip template"
             title="Payslip templates"
@@ -296,8 +303,8 @@ export const PayslipsPage: React.FC<{ candidates: Candidate[] }> = ({ candidates
             onToast={showToast}
           />
         )}
-        {tab === 'generate' && <GenerateTab onToast={showToast} />}
-        {tab === 'report' && <ReportTab candidates={candidates} />}
+        {activeTab === 'generate' && <GenerateTab onToast={showToast} />}
+        {activeTab === 'report' && <ReportTab candidates={candidates} />}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

@@ -13,6 +13,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { type DonutSlice } from '../../components/page/DonutChart';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Chip } from '../dashboard/command-center/shared';
+import { AccessSection, useSectionVisible } from '../../access/sectionAccess';
 import { ShieldCheck } from 'lucide-react';
 import {
   AGING_BUCKETS,
@@ -23,6 +24,8 @@ import {
 } from '../../data/mockKycReportData';
 
 interface KycDashboardViewProps {
+  /** Section tabs shown in the page header (Verification Desk / Dashboard / Reports). */
+  headerTabs?: React.ReactNode;
   candidates: Candidate[];
 }
 
@@ -149,8 +152,14 @@ const StatusDonut: React.FC<{ slices: DonutSlice[]; total: number }> = ({ slices
   );
 };
 
-export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }) => {
+export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates, headerTabs }) => {
   const [client, setClient] = useState('all');
+  // Section access: in a paired row, the remaining card takes the full width when its partner is hidden.
+  const showDistribution = useSectionVisible('kyc', 'status-distribution');
+  const showFunnel = useSectionVisible('kyc', 'verification-funnel');
+  const showAging = useSectionVisible('kyc', 'pending-aging');
+  const showFields = useSectionVisible('kyc', 'data-fields');
+  const bothCharts = showDistribution && showFunnel;
 
   const clients = useMemo(() => Array.from(new Set(candidates.map((c) => c.clientName))).sort(), [candidates]);
   const scopeCandidates = useMemo(
@@ -279,6 +288,7 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
   return (
     <>
       <PageHeader
+        tabs={headerTabs}
         icon={ShieldCheck}
         title="KYC Verification Dashboard"
         subtitle="Central set: consolidated KYC status across all clients and document types"
@@ -294,6 +304,7 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
         }
       />
       <PageBody>
+        <AccessSection view="kyc" id="dashboard-kpis">
         <div className="cc-grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
           <KpiCard onClick={() => kd.toggle('candidates')} active={kd.isActive('candidates')} label="Candidates" value={scopeCandidates.length} detail={`${rows.length} KYC checks`} icon={Users} tone="info" />
           <KpiCard onClick={() => kd.toggle('cleared')} active={kd.isActive('cleared')} label="Fully Cleared" value={fullyCleared} detail="KYC and Rs 1 verified" icon={CheckCircle2} tone="good" />
@@ -303,16 +314,21 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
           <KpiCard onClick={() => kd.toggle('age')} active={kd.isActive('age')} label="Avg Pending Age" value={`${avgPendingAge}d`} detail="Since last update" icon={Hourglass} tone="violet" />
         </div>
         <KpiDetailPanel detail={detail} onClose={kd.close} />
+        </AccessSection>
 
+        {(showDistribution || showFunnel) && (
         <div className="cc-grid grid-cols-1 lg:grid-cols-5">
-          <SectionCard title="Status Distribution" className="lg:col-span-2" subtitle="All KYC checks in scope">
+          {showDistribution && (
+          <SectionCard title="Status Distribution" className={bothCharts ? 'lg:col-span-2' : 'lg:col-span-5'} subtitle="All KYC checks in scope">
             {/* centred in whatever height the row has, so the card stays compact beside the funnel */}
             <div className="flex-1 flex items-center">
               <StatusDonut slices={slices} total={rows.length} />
             </div>
           </SectionCard>
+          )}
 
-          <SectionCard title="Verification Funnel by Document" subtitle="Candidates in scope, submitted, verified" className="lg:col-span-3">
+          {showFunnel && (
+          <SectionCard title="Verification Funnel by Document" subtitle="Candidates in scope, submitted, verified" className={bothCharts ? 'lg:col-span-3' : 'lg:col-span-5'}>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3.5">
               {funnel.map((f) => {
                 const submittedPct = pct(f.submitted, f.total);
@@ -345,8 +361,11 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
               <span className="tone-good inline-flex items-center gap-1.5"><span className="tone-fill w-2.5 h-2 rounded-full" />Verified</span>
             </div>
           </SectionCard>
+          )}
         </div>
+        )}
 
+        <AccessSection view="kyc" id="client-central-set">
         <SectionCard title="Client-wise Central Set" subtitle="Totals per client with verification progress">
           <div className="cc-table-wrap">
             <table className="cc-table">
@@ -384,8 +403,11 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
             </table>
           </div>
         </SectionCard>
+        </AccessSection>
 
-        <div className="cc-grid grid-cols-1 lg:grid-cols-2">
+        {(showAging || showFields) && (
+        <div className={`cc-grid grid-cols-1 ${showAging && showFields ? 'lg:grid-cols-2' : ''}`}>
+          {showAging && (
           <SectionCard title="Aging of Pending Items" subtitle="Days since last update (as of 5 Oct 2026)">
             <div ref={agingRef} className="space-y-3">
               {aging.map((a, i) => (
@@ -416,7 +438,9 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
               </table>
             </div>
           </SectionCard>
+          )}
 
+          {showFields && (
           <SectionCard title="KYC Data Fields" subtitle="Completeness of captured data per field">
             <div className="cc-table-wrap">
               <table className="cc-table">
@@ -439,7 +463,9 @@ export const KycDashboardView: React.FC<KycDashboardViewProps> = ({ candidates }
               </table>
             </div>
           </SectionCard>
+          )}
         </div>
+        )}
       </PageBody>
     </>
   );

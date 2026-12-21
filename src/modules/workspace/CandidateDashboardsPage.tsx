@@ -8,6 +8,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import type { Candidate, KycRecord } from '../../types/onboarding';
 import { EmptyRow, exportRowsCsv, Field, FilterBar, KpiGrid, PagerBar, SearchBox, usePaging, formatDate } from '../clients/ClientUi';
+import { AccessSection, useVisibleTabs } from '../../access/sectionAccess';
 
 /**
  * Candidate dashboards: the Dev Server's Dashboard sub-menu (Over View, Offer Letter, Candidate Status,
@@ -133,7 +134,11 @@ const DateField: React.FC<{ label: string; value: string; onChange: (v: string) 
 );
 
 export const CandidateDashboardsPage: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
-  const [dash, setDash] = useState<DashId>('overview');
+  const [selectedDash, setDash] = useState<DashId>('overview');
+  // Section access: each dashboard tab can be hidden per role; fall back to the first visible one.
+  const visibleTabs = useVisibleTabs('cand-dashboards', DASHBOARDS.map((d) => ({ value: d.id, label: d.label })));
+  const anyDash = visibleTabs.length > 0;
+  const dash: DashId = visibleTabs.some((t) => t.value === selectedDash) ? selectedDash : ((visibleTabs[0]?.value as DashId | undefined) ?? 'overview');
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY);
   const [open, setOpen] = useState<string | null>(null);
@@ -157,8 +162,9 @@ export const CandidateDashboardsPage: React.FC<{ candidates: Candidate[] }> = ({
     <div className="flex-1 flex flex-col">
       <PageHeader icon={LayoutDashboard} title="Candidate Dashboards" subtitle="Over view, offer letter, candidate status, documents, other letter, UAN and ESIC dashboards" />
       <PageBody>
-        <CategoryTabs tabs={DASHBOARDS.map((d) => ({ value: d.id, label: d.label }))} value={dash} onChange={changeDash} />
+        {anyDash && <CategoryTabs tabs={visibleTabs} value={dash} onChange={changeDash} />}
 
+        <AccessSection view="cand-dashboards" id="filters">
         <SectionCard title="Filters" subtitle="Apply to every dashboard">
           <form onSubmit={(e) => { e.preventDefault(); setApplied(draft); setOpen(null); }} className="space-y-3">
             <FilterBar>
@@ -189,7 +195,9 @@ export const CandidateDashboardsPage: React.FC<{ candidates: Candidate[] }> = ({
             </div>
           </form>
         </SectionCard>
+        </AccessSection>
 
+        {anyDash && (
         <SectionCard title={meta.title} subtitle={`${list.length} candidate${list.length === 1 ? '' : 's'} match the filters${meta.note ? ` · ${meta.note}` : ''}`}>
           <KpiGrid>
             {deck.map((c) => (
@@ -200,8 +208,10 @@ export const CandidateDashboardsPage: React.FC<{ candidates: Candidate[] }> = ({
           </KpiGrid>
           {deck.length === 0 && <p className="cc-muted text-xs py-4">Nothing to show for these filters.</p>}
         </SectionCard>
+        )}
 
-        {current && (
+        {anyDash && current && (
+          <AccessSection view="cand-dashboards" id="candidate-list">
           <SectionCard
             title={current.label}
             subtitle={`${rows.length} candidate${rows.length === 1 ? '' : 's'}`}
@@ -228,6 +238,7 @@ export const CandidateDashboardsPage: React.FC<{ candidates: Candidate[] }> = ({
             </div>
             <PagerBar page={page} totalPages={totalPages} total={rows.length} label="candidates" onPage={setPage} />
           </SectionCard>
+          </AccessSection>
         )}
       </PageBody>
     </div>

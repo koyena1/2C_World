@@ -3,6 +3,7 @@ import { FileSignature } from 'lucide-react';
 import { PageHeader } from '../../components/page/PageHeader';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { useRole } from '../../context/RoleContext';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { bestAccess, type FeatureId } from '../hr-ops/hrOps.config';
 import type { Candidate } from '../../types/onboarding';
 import { ContractsTab } from './ContractsTab';
@@ -25,7 +26,7 @@ const TABS: { value: string; label: string; features: FeatureId[]; Panel: React.
 /** Contract & Exit: one tab per feature; a tab shows only when the active role has access to it. */
 export const ContractExitModule: React.FC<Props> = ({ candidates, onNavigate, initialTab }) => {
   const { role } = useRole();
-  const tabs = TABS.filter((t) => bestAccess(t.features, role) !== 'none');
+  const tabs = useVisibleTabs('contract-exit', TABS.filter((t) => bestAccess(t.features, role) !== 'none'));
   const [active, setActive] = useState(initialTab ?? tabs[0]?.value ?? '');
   useEffect(() => {
     if (!tabs.some((t) => t.value === active)) setActive(tabs[0]?.value ?? '');

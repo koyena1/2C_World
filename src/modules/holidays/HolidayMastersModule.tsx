@@ -27,6 +27,7 @@ import { useToast } from '../../hooks/useToast';
 import { PageHeader } from '../../components/page/PageHeader';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 
 export const HolidayMastersModule: React.FC = () => {
   const { isDark } = useTheme();
@@ -53,6 +54,13 @@ export const HolidayMastersModule: React.FC = () => {
 
   // Active Calendar Object
   const currentCalendar = calendars.find(c => c.id === activeCalendarId) || calendars[0];
+
+  // Tabs the active role may see; a hidden active tab falls back to the first visible one.
+  const visibleTabs = useVisibleTabs('holidays', [
+    { value: 'master', label: 'Holiday Master' },
+    { value: 'publish', label: 'Publish Holiday Calendar' },
+  ]);
+  const shownTab = visibleTabs.some(t => t.value === activeTab) ? activeTab : visibleTabs[0]?.value ?? '';
 
   // =========================================================================
   // HANDLERS: HOLIDAYS
@@ -220,12 +228,9 @@ export const HolidayMastersModule: React.FC = () => {
       <div className="cc-container cc-stack py-5">
         {!selectedCalendarForDetails && (
           <CategoryTabs
-            value={activeTab}
+            value={shownTab}
             onChange={(v) => setActiveTab(v as typeof activeTab)}
-            tabs={[
-              { value: 'master', label: 'Holiday Master' },
-              { value: 'publish', label: 'Publish Holiday Calendar' },
-            ]}
+            tabs={visibleTabs}
           />
         )}
         {/* If viewing specific Calendar Details (Screen 4) */}
@@ -246,7 +251,7 @@ export const HolidayMastersModule: React.FC = () => {
             onTogglePublish={handleTogglePublish}
             onShowToast={showToast}
           />
-        ) : activeTab === 'master' ? (
+        ) : shownTab === 'master' ? (
           /* Screen 1: Holiday Master */
           <HolidayMasterScreen
             calendars={calendars}
@@ -264,7 +269,7 @@ export const HolidayMastersModule: React.FC = () => {
             onDuplicateCalendar={handleDuplicateCalendar}
             onShowToast={showToast}
           />
-        ) : (
+        ) : shownTab === 'publish' ? (
           /* Screen 3: Publish Holiday Calendar */
           <PublishCalendarScreen
             calendars={calendars}
@@ -273,7 +278,7 @@ export const HolidayMastersModule: React.FC = () => {
             onTogglePublish={handleTogglePublish}
             onOpenCreateCalendar={() => setIsCreateCalendarOpen(true)}
           />
-        )}
+        ) : null}
       </div>
 
       {/* Screen 2: Create New Holiday Modal */}

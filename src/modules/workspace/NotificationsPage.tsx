@@ -5,6 +5,7 @@ import { PageBody } from '../../components/page/PageBody';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { MasterSection } from './MasterSection';
 import { ActionBtn, Modal } from '../clients/ClientUi';
 import { createListStore, type MasterStatus } from './listStore';
@@ -42,8 +43,16 @@ const notiChip = (v?: string) => <span className="cc-muted capitalize">{v}</span
 
 type Preview = { title: string; body: string; html?: boolean; header?: string; footer?: string } | null;
 
+const NOTIFICATION_TABS = [
+  { value: 'email', label: 'Email Notification' },
+  { value: 'sms', label: 'SMS Notification' },
+  { value: 'whatsapp', label: 'WhatsApp Notification' },
+];
+
 export const NotificationsPage: React.FC = () => {
   const [tab, setTab] = useState('email');
+  const tabs = useVisibleTabs('notifications', NOTIFICATION_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const [preview, setPreview] = useState<Preview>(null);
   const { message, showToast, hideToast } = useToast(3500);
   const form = <T extends Base>(channel: Channel) => (a: { row: T | null; rows: T[]; onCancel: () => void; save: (d: Partial<T>) => void }) => (
@@ -56,16 +65,8 @@ export const NotificationsPage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Bell} title="Email, SMS & WhatsApp" subtitle="Notification templates sent to candidates, employees and clients" />
       <PageBody>
-        <CategoryTabs
-          tabs={[
-            { value: 'email', label: 'Email Notification' },
-            { value: 'sms', label: 'SMS Notification' },
-            { value: 'whatsapp', label: 'WhatsApp Notification' },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
-        {tab === 'email' && (
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        {activeTab === 'email' && (
           <MasterSection<EmailTemplate>
             noun="email template"
             title="Email notifications"
@@ -95,7 +96,7 @@ export const NotificationsPage: React.FC = () => {
             onToast={showToast}
           />
         )}
-        {tab === 'sms' && (
+        {activeTab === 'sms' && (
           <MasterSection<SmsTemplate>
             noun="SMS template"
             title="SMS notifications"
@@ -125,7 +126,7 @@ export const NotificationsPage: React.FC = () => {
             onToast={showToast}
           />
         )}
-        {tab === 'whatsapp' && (
+        {activeTab === 'whatsapp' && (
           <MasterSection<WhatsappTemplate>
             noun="WhatsApp template"
             title="WhatsApp notifications"

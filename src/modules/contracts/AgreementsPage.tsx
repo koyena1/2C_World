@@ -8,6 +8,7 @@ import { AnimatedProgressBar, useReplayInView } from '../../components/page/Moti
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { useRole } from '../../context/RoleContext';
 import { cn } from '../../utils/cn';
 import { todayIso } from '../../utils/today';
@@ -241,6 +242,7 @@ export const AgreementsPage: React.FC = () => {
         subtitle="Agreements & Validity: client-wise MSA, SOW, NDA, rate cards and NAPS tripartite agreements"
         actions={
           <>
+            <AccessSection view="contracts" id="agreements-export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -254,22 +256,28 @@ export const AgreementsPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             {canManage && (
+              <AccessSection view="contracts" id="agreements-add">
               <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
                 <Plus className="w-3.5 h-3.5" /> Add Agreement
               </button>
+              </AccessSection>
             )}
           </>
         }
       />
       <PageBody>
+        <AccessSection view="contracts" id="agreements-kpis">
         <KpiGrid>
           <KpiCard label="Total agreements" value={String(agreements.length)} detail={`${clientsCovered} clients covered`} icon={FileSignature} tone="info" />
           <KpiCard label="Active" value={String(count('Active'))} detail={`${count('Upcoming')} upcoming · ${count('Draft')} drafts`} icon={CheckCircle2} tone="good" onClick={() => setStatus('Active')} active={status === 'Active'} />
           <KpiCard label="Expiring soon" value={String(count('Expiring Soon'))} detail="Inside the notice period" icon={CalendarClock} tone="warn" onClick={() => setStatus('Expiring Soon')} active={status === 'Expiring Soon'} />
           <KpiCard label="Expired" value={String(count('Expired'))} detail={`${count('Terminated')} terminated`} icon={AlertTriangle} tone="bad" onClick={() => setStatus('Expired')} active={status === 'Expired'} />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="contracts" id="agreements-table">
         <SectionCard title="Agreements & Validity" subtitle="Search, filter and manage every client agreement, sorted by expiry date">
           <FilterBar className="lg:grid-cols-5">
             <SearchBox value={search} onChange={setSearch} placeholder="Search client, title or number" />
@@ -369,6 +377,7 @@ export const AgreementsPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="agreements" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <AgreementDialog agreement={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} />}

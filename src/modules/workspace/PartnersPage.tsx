@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/page/PageHeader';
 import { PageBody } from '../../components/page/PageBody';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { MasterSection, type FieldDef } from './MasterSection';
 import { createListStore, type MasterStatus } from './listStore';
 
@@ -31,6 +32,7 @@ export const PartnersPage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Handshake} title="Partner" subtitle="Recruitment and staffing partners that source candidates" />
       <PageBody>
+        <AccessSection view="partners" id="partner-list">
         <MasterSection<Partner>
           noun="partner"
           title="Partner list"
@@ -52,6 +54,7 @@ export const PartnersPage: React.FC = () => {
           exportName="partners"
           onToast={showToast}
         />
+        </AccessSection>
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

@@ -5,6 +5,7 @@ import { PageBody } from '../../components/page/PageBody';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { Chip } from '../dashboard/command-center/shared';
 import type { Candidate } from '../../types/onboarding';
 import { ActionBtn, EmptyRow, exportRowsCsv, FilterBar, Modal, PagerBar, RowActions, SearchBox, usePaging } from '../clients/ClientUi';
@@ -103,16 +104,20 @@ const Leads: React.FC = () => {
   );
 };
 
+const DOC_PROCESS_TABS = [{ value: 'status', label: 'Doc Process' }, { value: 'approval', label: 'Approval Required' }, { value: 'leads', label: "Lead's & Migration Pending" }];
+
 export const DocumentProcessingPage: React.FC<{ candidates: Candidate[] }> = ({ candidates }) => {
   const [tab, setTab] = useState('status');
+  const tabs = useVisibleTabs('doc-processing', DOC_PROCESS_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader icon={FileCheck2} title="Doc Manage" subtitle="Document status by client, approvals waiting for verification, and leads pending migration" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'status', label: 'Doc Process' }, { value: 'approval', label: 'Approval Required' }, { value: 'leads', label: "Lead's & Migration Pending" }]} value={tab} onChange={setTab} />
-        {tab === 'status' && <ClientDocStatus people={candidates} />}
-        {tab === 'approval' && <ApprovalRequired people={candidates} />}
-        {tab === 'leads' && <Leads />}
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        {activeTab === 'status' && <ClientDocStatus people={candidates} />}
+        {activeTab === 'approval' && <ApprovalRequired people={candidates} />}
+        {activeTab === 'leads' && <Leads />}
       </PageBody>
     </div>
   );

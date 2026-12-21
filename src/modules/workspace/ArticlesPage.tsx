@@ -5,6 +5,7 @@ import { PageBody } from '../../components/page/PageBody';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { CLIENT_LIST, LOCATION_LIST } from '../../data/mockOnboardingData';
 import { MasterSection, type FieldDef } from './MasterSection';
 import { createListStore, today, type MasterStatus } from './listStore';
@@ -31,8 +32,12 @@ export const articleStore = createListStore<Article>([
   { id: 'AR-0004', title: 'Office closed on 25 December', client: 'Flipkart Internet Pvt Ltd', location: 'Bangalore - Whitefield', category: 'Announcements', permission: 'All candidates', employeeType: 'Permanent', banner: '', attachment: '', visibleForAll: false, body: 'All Flipkart Bangalore sites are closed on 25 December for Christmas.', createdOn: '2026-12-01', status: 'Inactive' },
 ]);
 
+const ARTICLE_TABS = [{ value: 'articles', label: 'Article List' }, { value: 'categories', label: 'Article Category' }];
+
 export const ArticlesPage: React.FC = () => {
   const [tab, setTab] = useState('articles');
+  const tabs = useVisibleTabs('articles', ARTICLE_TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const { message, showToast, hideToast } = useToast(3500);
 
   const articleFields: FieldDef<Article>[] = [
@@ -55,8 +60,8 @@ export const ArticlesPage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <PageHeader icon={BookOpen} title="Articles" subtitle="Knowledge articles shown to candidates and employees, by client and location" />
       <PageBody>
-        <CategoryTabs tabs={[{ value: 'articles', label: 'Article List' }, { value: 'categories', label: 'Article Category' }]} value={tab} onChange={setTab} />
-        {tab === 'articles' ? (
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
+        {activeTab === 'articles' ? (
           <MasterSection<Article>
             noun="article"
             title="Article manager"
@@ -83,7 +88,7 @@ export const ArticlesPage: React.FC = () => {
             minWidth={980}
             onToast={showToast}
           />
-        ) : (
+        ) : activeTab === 'categories' ? (
           <MasterSection<ArticleCategory>
             noun="category"
             title="Article categories"
@@ -100,7 +105,7 @@ export const ArticlesPage: React.FC = () => {
             exportName="article-categories"
             onToast={showToast}
           />
-        )}
+        ) : null}
       </PageBody>
       <Toast message={message} onClose={hideToast} />
     </div>

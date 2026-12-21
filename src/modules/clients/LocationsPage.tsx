@@ -8,6 +8,7 @@ import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import { downloadBlob } from '../../utils/download';
+import { AccessSection } from '../../access/sectionAccess';
 import { readSpreadsheet, writeXlsx } from '../../utils/spreadsheet';
 import { ESIC_APPLICABILITY, LOCATION_TYPES, STATE_CITIES, WORK_MODES, type ClientLocation, type EsicApplicability, type LocationImportJob, type LocationStatus, type WorkMode } from '../../data/mockClientData';
 import { useLegalData } from '../legal/legalStore';
@@ -417,6 +418,7 @@ export const LocationsPage: React.FC = () => {
         subtitle="Sites, geo-fencing, HR announcements, holidays and attendance settings per client"
         actions={
           <>
+            <AccessSection view="client-locations" id="export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -448,23 +450,31 @@ export const LocationsPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
+            <AccessSection view="client-locations" id="bulk-import">
             <button type="button" className="cc-btn cc-btn-secondary" onClick={() => setImporting(true)}>
               <Upload className="w-3.5 h-3.5" /> Bulk Import
             </button>
+            </AccessSection>
+            <AccessSection view="client-locations" id="add-location">
             <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
               <Plus className="w-3.5 h-3.5" /> Add Client Location
             </button>
+            </AccessSection>
           </>
         }
       />
       <PageBody>
+        <AccessSection view="client-locations" id="kpis">
         <KpiGrid>
           <KpiCard label="Total locations" value={String(data.locations.length)} detail={`${new Set(data.locations.map((l) => l.clientId)).size} clients`} icon={MapPin} tone="info" />
           <KpiCard label="Active" value={String(active)} detail="Open for onboarding" icon={CheckCircle2} tone="good" />
           <KpiCard label="Inactive / dead" value={String(data.locations.length - active)} detail="Not in use" icon={XCircle} tone="muted" />
           <KpiCard label="Geo-fenced" value={String(geoReady)} detail={`${states.length} states covered`} icon={Crosshair} tone="violet" />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="client-locations" id="locations">
         <SectionCard title="Locations" subtitle="Open a location to manage its geo-fence, announcements, holidays and attendance rules">
           <FilterBar>
             <SearchBox value={search} onChange={setSearch} placeholder="Search location, code, PIN, city or client" />
@@ -559,6 +569,7 @@ export const LocationsPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="locations" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {panel && <LocationPanel key={`${panel.id}-${panel.tab}`} locationId={panel.id} initialTab={panel.tab} onClose={() => setPanel(null)} onEdit={(l) => setEditing(l)} />}

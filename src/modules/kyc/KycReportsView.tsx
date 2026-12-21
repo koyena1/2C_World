@@ -11,6 +11,7 @@ import { useFeatureAccess, useRole } from '../../context/RoleContext';
 import { logAudit } from '../hr-ops/auditStore';
 import { DASHBOARD_REFERENCE_DATE } from '../dashboard/dashboard.metrics';
 import { downloadCsv } from '../../utils/download';
+import { AccessSection, useSectionVisible } from '../../access/sectionAccess';
 import {
   AGGREGATE_FIELDS,
   DEFAULT_FIELDS,
@@ -29,6 +30,8 @@ import {
 } from '../../data/mockKycReportData';
 
 interface KycReportsViewProps {
+  /** Section tabs shown in the page header (Verification Desk / Dashboard / Reports). */
+  headerTabs?: React.ReactNode;
   candidates: Candidate[];
 }
 
@@ -93,10 +96,14 @@ const csvEscape = (v: Cell): string => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates }) => {
+export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates, headerTabs }) => {
   const access = useFeatureAccess('kyc-reports');
   const { actor } = useRole();
   const canManage = access === 'manage';
+  // Section access: when both right-column cards are hidden, the builder takes the full width.
+  const showGenerate = useSectionVisible('kyc', 'report-generate');
+  const showSaved = useSectionVisible('kyc', 'saved-report-formats');
+  const showSide = showGenerate || showSaved;
   const { message, showToast } = useToast();
 
   const [config, setConfig] = useState<ReportConfig>(DEFAULT_REPORT_CONFIG);
@@ -193,7 +200,7 @@ export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates }) =>
   return (
     <>
       <Toast message={message} />
-      <PageHeader icon={FileBarChart} title="KYC Reports" subtitle="Choose a format, fields and parameters, preview live, then export CSV" />
+      <PageHeader tabs={headerTabs} icon={FileBarChart} title="KYC Reports" subtitle="Choose a format, fields and parameters, preview live, then export CSV" />
       <PageBody>
         {!canManage && (
           <div className="cc-callout tone-info">
@@ -205,7 +212,7 @@ export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates }) =>
         )}
 
         <div className="cc-grid grid-cols-1 xl:grid-cols-3">
-          <div className="xl:col-span-2 space-y-[var(--cc-gap)] min-w-0 max-xl:contents max-xl:space-y-0">
+          <div className={`${showSide ? 'xl:col-span-2' : 'xl:col-span-3'} space-y-[var(--cc-gap)] min-w-0 max-xl:contents max-xl:space-y-0`}>
             <SectionCard title="1. Report format" step={undefined} className="max-xl:order-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {REPORT_FORMATS.map((f) => (
@@ -301,7 +308,9 @@ export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates }) =>
             </SectionCard>
           </div>
 
+          {showSide && (
           <div className="space-y-[var(--cc-gap)] min-w-0 max-xl:contents max-xl:space-y-0">
+            {showGenerate && (
             <SectionCard title="Generate" className="max-xl:order-2">
               <p className="cc-muted text-xs mb-3">
                 {fmt.label}: <strong className="cc-title">{report.data.length}</strong> row(s), {report.headers.length} column(s).
@@ -310,7 +319,9 @@ export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates }) =>
                 <Download className="w-3.5 h-3.5" /><span>Generate report (CSV)</span>
               </button>
             </SectionCard>
+            )}
 
+            {showSaved && (
             <SectionCard title="Saved report formats" subtitle="Stored for this session only" className="max-xl:order-3">
               <div className="flex gap-2 mb-1">
                 <input
@@ -346,9 +357,12 @@ export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates }) =>
                 {saved.length === 0 && <li className="cc-muted text-xs py-4 text-center">No saved formats yet.</li>}
               </ul>
             </SectionCard>
+            )}
           </div>
+          )}
         </div>
 
+        <AccessSection view="kyc" id="live-preview">
         <SectionCard title="Live preview" subtitle={`${fmt.label} · showing ${Math.min(PREVIEW_LIMIT, previewData.length)} of ${previewData.length} rows${searching ? ` (filtered from ${report.data.length})` : ''}`}
           action={
               <div className="relative hidden sm:block sm:w-64 shrink-0">
@@ -411,6 +425,7 @@ export const KycReportsView: React.FC<KycReportsViewProps> = ({ candidates }) =>
             </table>
           </div>
         </SectionCard>
+        </AccessSection>
       </PageBody>
     </>
   );

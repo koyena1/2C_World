@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { Chip } from '../dashboard/command-center/shared';
 import type { Candidate } from '../../types/onboarding';
 import { ActionBtn, ConfirmDialog, EmptyRow, exportRowsCsv, Field, FilterBar, FormError, KpiGrid, Modal, PagerBar, RowActions, SearchBox, formatDate, usePaging } from '../clients/ClientUi';
@@ -307,20 +308,27 @@ export const TasksPage: React.FC<{ candidates: Candidate[] }> = ({ candidates })
         subtitle="Share candidate lists as tasks for internal users and track completion"
         actions={
           <>
+            <AccessSection view="tasks" id="export">
             <button type="button" className="cc-btn cc-btn-secondary" onClick={() => exportRowsCsv('tasks.csv', ['Task Id', 'Title', 'Start', 'End', 'Priority', 'Allocated to', 'Allocated by', 'Completed', 'Total'], rows.map((t) => { const s = stats(t); return [t.id, t.title, t.start, t.end, t.priority, t.assignee, t.allocatedBy, s.done, s.total]; }))}>
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
+            <AccessSection view="tasks" id="add-task">
             <button type="button" className="cc-btn cc-btn-primary" onClick={() => setMode('create')}><Plus className="w-3.5 h-3.5" /> Add Task</button>
+            </AccessSection>
           </>
         }
       />
       <PageBody>
+        <AccessSection view="tasks" id="kpis">
         <KpiGrid>
           <KpiCard label="Total tasks" value={String(tasks.length)} detail="Shared so far" icon={ClipboardList} tone="info" />
           <KpiCard label="Fully completed" value={String(completed)} detail="Every candidate done" icon={CheckCircle2} tone="good" />
           <KpiCard label="Overdue" value={String(overdue)} detail="Past end date, not complete" icon={ClipboardList} tone={overdue ? 'bad' : 'good'} />
           <KpiCard label="Candidates covered" value={String(new Set(tasks.flatMap((t) => t.candidateIds ?? [])).size)} detail="Across all tasks" icon={Users} tone="violet" />
         </KpiGrid>
+        </AccessSection>
+        <AccessSection view="tasks" id="task-list">
         <SectionCard title="Dynamic task list" subtitle="Progress counts candidates whose chosen fields and documents are now complete">
           <FilterBar className="lg:grid-cols-3">
             <SelectMenu aria-label="Task allocated by users" className="cc-input" value={by} onChange={(e) => setBy(e.target.value)}>
@@ -360,6 +368,7 @@ export const TasksPage: React.FC<{ candidates: Candidate[] }> = ({ candidates })
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="tasks" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
       {removing && <ConfirmDialog title="Delete task?" danger confirmLabel="Delete" message={<>Delete <strong>{removing.title}</strong>? Its candidate list is removed.</>} onConfirm={() => { taskStore.remove(removing.id); showToast('Task deleted.'); }} onClose={() => setRemoving(null)} />}
       <Toast message={message} onClose={hideToast} />

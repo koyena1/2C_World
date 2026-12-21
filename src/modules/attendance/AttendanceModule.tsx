@@ -19,6 +19,7 @@ import { LeaveRulesSubmodule } from './LeaveRulesSubmodule';
 import { RegularizationSubmodule } from './RegularizationSubmodule';
 import { NotificationsSubmodule } from './NotificationsSubmodule';
 import { useFeatureAccess } from '../../context/RoleContext';
+import { AccessSection, useVisibleTabs } from '../../access/sectionAccess';
 import { 
   AttendanceClientProfile, 
   ATTENDANCE_CLIENTS,
@@ -96,6 +97,9 @@ export const AttendanceModule: React.FC = () => {
     ...(regularizationAccess !== 'none' ? [{ id: 'Regularization', label: 'Swipe Request' }] : []),
     ...(notificationsAccess !== 'none' ? [{ id: 'Notifications', label: 'Notifications' }] : []),
   ];
+  const visibleTabs = useVisibleTabs('attendance', tabs.map((t) => ({ value: t.id, label: t.label })));
+  // A tab hidden for the role falls back to the first visible one.
+  const shownTab = visibleTabs.some((t) => t.value === activeTab) ? activeTab : visibleTabs[0]?.value ?? '';
 
   return (
     <div ref={rootRef} className="flex-1 flex flex-col min-w-0">
@@ -116,6 +120,7 @@ export const AttendanceModule: React.FC = () => {
 
       <PageBody>
         {/* Context: Client / City-Work Zone / Office Location (single source for the whole module) */}
+        <AccessSection view="attendance" id="context-bar">
         <AttendanceContextBar
           selectedClientId={selectedClientId}
           selectedLocationId={selectedLocationId}
@@ -127,32 +132,33 @@ export const AttendanceModule: React.FC = () => {
           state={selectedClient.state}
           city={selectedClient.city}
         />
+        </AccessSection>
 
         {/* Module navigation */}
         <CategoryTabs
-          tabs={tabs.map((t) => ({ value: t.id, label: t.label }))}
-          value={activeTab}
+          tabs={visibleTabs}
+          value={shownTab}
           onChange={setActiveTab}
           selectBelow="lg"
         />
 
         {/* Tab content: each submodule keeps its own workflow */}
-        {activeTab === 'Settings' && (
+        {shownTab === 'Settings' && (
           <SettingsSubmodule
             onShowToast={showToast}
             onNavigateToCycles={() => setActiveTab('Cycles')}
           />
         )}
 
-        {activeTab === 'Shifts' && (
+        {shownTab === 'Shifts' && (
           <ShiftsSubmodule onShowToast={showToast} />
         )}
 
-        {activeTab === 'Weekoff Patterns' && (
+        {shownTab === 'Weekoff Patterns' && (
           <WeekoffSubmodule onShowToast={showToast} />
         )}
 
-        {activeTab === 'Roster' && (
+        {shownTab === 'Roster' && (
           <RosterSubmodule
             onShowToast={showToast}
             onNavigateToSettings={() => setActiveTab('Settings')}
@@ -160,7 +166,7 @@ export const AttendanceModule: React.FC = () => {
           />
         )}
 
-        {activeTab === 'Cycles' && (
+        {shownTab === 'Cycles' && (
           <CyclesMusterSubmodule
             onShowToast={showToast}
             onNavigateToSettings={() => setActiveTab('Settings')}
@@ -173,23 +179,23 @@ export const AttendanceModule: React.FC = () => {
           />
         )}
 
-        {activeTab === 'Geo Fence' && (
+        {shownTab === 'Geo Fence' && (
           <GeoFenceSubmodule onShowToast={showToast} />
         )}
 
-        {activeTab === 'Overtime Config' && (
+        {shownTab === 'Overtime Config' && (
           <OvertimeSubmodule onShowToast={showToast} />
         )}
 
-        {activeTab === 'Leave Rules' && (
+        {shownTab === 'Leave Rules' && (
           <LeaveRulesSubmodule onShowToast={showToast} />
         )}
 
-        {activeTab === 'Regularization' && regularizationAccess !== 'none' && (
+        {shownTab === 'Regularization' && regularizationAccess !== 'none' && (
           <RegularizationSubmodule onShowToast={showToast} clientName={selectedClient.name} />
         )}
 
-        {activeTab === 'Notifications' && notificationsAccess !== 'none' && (
+        {shownTab === 'Notifications' && notificationsAccess !== 'none' && (
           <NotificationsSubmodule onShowToast={showToast} clientName={selectedClient.name} />
         )}
       </PageBody>

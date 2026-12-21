@@ -123,6 +123,9 @@ const buildKyc = (
   };
 };
 
+/** Demo records (by index) whose joining date is set to today; all were registered 5+ days earlier. */
+const TODAY_JOINER_SLOTS = new Set([10, 11, 12, 13, 37, 39, 41, 43, 45, 47]);
+
 export const buildDemoCandidates = (count = 100): Candidate[] => {
   const today = todayIso();
   const rng = makeRng(20261126);
@@ -134,7 +137,9 @@ export const buildDemoCandidates = (count = 100): Candidate[] => {
     const regAgo = i < 36 ? i % 14 : 14 + Math.floor(((i - 36) / (count - 36)) * 112) + Math.floor(rng() * 3);
     const registrationDate = addDaysIso(today, -regAgo);
     const dateOfInterview = addDaysIso(registrationDate, -(2 + Math.floor(rng() * 4)));
-    const dateOfJoining = addDaysIso(registrationDate, 9 + Math.floor(rng() * 19));
+    const authoredJoining = addDaysIso(registrationDate, 9 + Math.floor(rng() * 19));
+    // A few extra joiners land on today so the dashboard's "Upcoming Joinings" list is well filled on any day.
+    const dateOfJoining = TODAY_JOINER_SLOTS.has(i) && regAgo >= 5 ? today : authoredJoining;
     const joinsInPast = dateOfJoining <= today;
 
     const client = CLIENTS[i % CLIENTS.length];

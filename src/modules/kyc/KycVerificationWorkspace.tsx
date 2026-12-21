@@ -31,7 +31,6 @@ import {
   RotateCw, 
   Download, 
   Eye, 
-  RefreshCw, 
   Send, 
   AlertCircle, 
   FileCheck2, 
@@ -55,8 +54,11 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { useTheme } from '../../hooks/useTheme';
 
 import { SelectMenu } from '../../components/ui/SelectMenu';
+import { AccessSection, useSectionVisible, useVisibleTabs } from '../../access/sectionAccess';
 interface KycVerificationWorkspaceProps {
   candidates: Candidate[];
+  /** Section tabs shown in the page header (Verification Desk / Dashboard / Reports). */
+  headerTabs?: React.ReactNode;
   activeCandidate: Candidate;
   onSelectCandidate: (candidate: Candidate) => void;
   onOpenCandidate360: (candidate: Candidate) => void;
@@ -64,11 +66,15 @@ interface KycVerificationWorkspaceProps {
 
 const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
   candidates,
+  headerTabs,
   activeCandidate: propActiveCandidate,
   onSelectCandidate,
   onOpenCandidate360,
 }) => {
   const { isDark } = useTheme();
+  // Section access (User Settings > Menu)
+  const showRegistry = useSectionVisible('kyc', 'verification-registry');
+  const showInspection = useSectionVisible('kyc', 'candidate-inspection');
 
   // -------------------------------------------------------------
   // HIERARCHICAL WORKFLOW STATE (Client-First Architecture)
@@ -281,64 +287,6 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
     };
   }, [kd.activeId, candidates, selectedClient]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Department-wise breakdown
-  const departmentBreakdown = useMemo(() => {
-    const deptMap: Record<string, {
-      departmentName: string;
-      totalEmployees: number;
-      pendingAadhaar: number;
-      pendingPan: number;
-      bankFailed: number;
-      manualReview: number;
-      verifiedCount: number;
-      candidates: Candidate[];
-    }> = {};
-
-    const targetPool = selectedClient === 'all' 
-      ? candidates 
-      : candidates.filter((c) => c.clientName === selectedClient);
-
-    targetPool.forEach((c) => {
-      const dept = c.department || 'General Operations';
-      if (!deptMap[dept]) {
-        deptMap[dept] = {
-          departmentName: dept,
-          totalEmployees: 0,
-          pendingAadhaar: 0,
-          pendingPan: 0,
-          bankFailed: 0,
-          manualReview: 0,
-          verifiedCount: 0,
-          candidates: []
-        };
-      }
-
-      deptMap[dept].totalEmployees++;
-      deptMap[dept].candidates.push(c);
-
-      c.kycRecords.forEach((r) => {
-        if (r.documentType === 'Aadhaar' && (r.status === 'Pending Manual Review' || r.status === 'API Mismatch')) {
-          deptMap[dept].pendingAadhaar++;
-        }
-        if (r.documentType === 'PAN' && (r.status === 'Pending Manual Review' || r.status === 'API Mismatch')) {
-          deptMap[dept].pendingPan++;
-        }
-        if ((r.documentType === 'Bank' && c.pennyTestStatus === 'Failed') || r.status === 'API Mismatch') {
-          deptMap[dept].bankFailed++;
-        }
-        if (r.status === 'Pending Manual Review') {
-          deptMap[dept].manualReview++;
-        }
-      });
-
-      if (c.overallKycStatus === 'Verified' && c.pennyTestStatus === 'Verified') {
-        deptMap[dept].verifiedCount++;
-      }
-    });
-
-    return Object.values(deptMap).sort((a, b) => b.totalEmployees - a.totalEmployees);
-  }, [candidates, selectedClient]);
-
   // Handle Client Filter Change
   const handleClientChange = (clientVal: string) => {
     setSelectedClient(clientVal);
@@ -406,19 +354,6 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
     setSelectedRecordForDocView(null);
   };
 
-  // Recheck simulation
-  const handleRecheck = (record: KycRecord) => {
-    record.lastUpdated = 'Just now (Rechecked)';
-    record.auditTrail.unshift({
-      id: `a-${Date.now()}`,
-      action: 'API Re-query Triggered',
-      timestamp: 'Just now',
-      actor: 'Ananya Mukherjee (Ops Lead)',
-      notes: `Live ping to ${record.apiSearchValue} returned active status. Match rate: ${record.matchPercentage}%.`,
-    });
-    showToast(`Instant recheck complete: ${record.documentType} record is active and verified.`);
-  };
-
   return (
     <div className={`flex-1 flex flex-col transition-colors duration-150 ${
       isDark ? 'text-slate-100' : 'text-slate-900'
@@ -427,6 +362,7 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
       <Toast message={toastMessage} />
 
       <PageHeader
+        tabs={headerTabs}
         icon={ShieldCheck}
         title="KYC & ₹1 Bank Verification Desk"
         subtitle={activeWorkflowLevel === 'inspect' ? `${inspectedCandidate.firstName} ${inspectedCandidate.lastName} (${inspectedCandidate.userId})` : undefined}
@@ -466,6 +402,7 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
       <PageBody>
 
       {/* Filters: one compact row */}
+      <AccessSection view="kyc" id="desk-filters">
       <div className="cc-card p-3 sm:p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="min-w-0">
@@ -575,8 +512,10 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
           </div>
         )}
       </div>
+      </AccessSection>
 
       {/* KPIs: five non-overlapping measures */}
+      <AccessSection view="kyc" id="desk-kpis">
       <div className="cc-grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         <KpiCard
           onClick={() => kd.toggle('total')}
@@ -601,66 +540,12 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
         <KpiCard onClick={() => kd.toggle('bank')} active={kd.isActive('bank')} label="Bank / ₹1 Pending" value={clientOverviewMetrics.bankPennyPending} trend={kycRecordTrend(selectedClient === 'all' ? candidates : candidates.filter((c) => c.clientName === selectedClient), 'bankPending')} icon={CreditCard} tone="warn" />
       </div>
       <KpiDetailPanel detail={kpiDetail} onClose={kd.close} />
-
-      {/* Department cards */}
-      {activeWorkflowLevel !== 'inspect' && (
-        <section className="space-y-3">
-          <h3 className="cc-title text-sm font-bold">Department-wise Verification Breakdown</h3>
-
-          <div className="cc-grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-            {departmentBreakdown.map((dept) => (
-              <div key={dept.departmentName} className="cc-card cc-card-hover p-4 flex flex-col gap-3 min-w-0">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="cc-title text-sm font-bold truncate">{dept.departmentName}</h4>
-                    <p className="cc-muted text-[11px] mt-0.5">{dept.totalEmployees} Assigned Employees</p>
-                  </div>
-                  <Chip tone={dept.manualReview > 0 ? 'warn' : 'good'} className="font-mono shrink-0">
-                    {dept.verifiedCount}/{dept.totalEmployees} Clear
-                  </Chip>
-                </div>
-
-                <div className="grid grid-cols-4 gap-1.5 p-2 rounded-lg border border-[color:var(--cc-divider)] bg-[color:var(--cc-row-hover)] text-center">
-                  <div className="tone-warn">
-                    <span className="cc-muted text-[9px] uppercase font-bold block">Aadhaar</span>
-                    <span className="tone-text text-sm font-bold font-mono">{dept.pendingAadhaar}</span>
-                  </div>
-                  <div className="tone-warn">
-                    <span className="cc-muted text-[9px] uppercase font-bold block">PAN</span>
-                    <span className="tone-text text-sm font-bold font-mono">{dept.pendingPan}</span>
-                  </div>
-                  <div className="tone-bad">
-                    <span className="cc-muted text-[9px] uppercase font-bold block">Bank Fail</span>
-                    <span className="tone-text text-sm font-bold font-mono">{dept.bankFailed}</span>
-                  </div>
-                  <div className="tone-violet">
-                    <span className="cc-muted text-[9px] uppercase font-bold block">Review</span>
-                    <span className="tone-text text-sm font-bold font-mono">{dept.manualReview}</span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedDepartment(dept.departmentName);
-                    setActiveWorkflowLevel('department_view');
-                  }}
-                  className={`cc-btn w-full ${selectedDepartment === dept.departmentName ? 'cc-btn-primary' : 'cc-btn-secondary'}`}
-                >
-                  <User className="w-3.5 h-3.5" />
-                  <span>View Employees</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      </AccessSection>
 
       {/* ========================================================================= */}
       {/* 5. DEPARTMENT EMPLOYEE / CANDIDATE TABLE (Contextual Search + Inspect)     */}
       {/* ========================================================================= */}
-      {activeWorkflowLevel !== 'inspect' && (
+      {activeWorkflowLevel !== 'inspect' && showRegistry && (
         <section className={`rounded-xl border shadow-xs overflow-hidden transition-colors ${
           isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-2xs'
         }`}>
@@ -839,7 +724,7 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
       {/* ========================================================================= */}
       {/* 6. INDIVIDUAL CANDIDATE INSPECTION VIEW (Level 4)                         */}
       {/* ========================================================================= */}
-      {activeWorkflowLevel === 'inspect' && (
+      {activeWorkflowLevel === 'inspect' && showInspection && (
         <section className="space-y-4">
           {/* Candidate Profile Strip */}
           <div className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
@@ -890,7 +775,7 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
               return (
                 <div
                   key={record.id}
-                  className={`rounded-xl border transition-all duration-200 overflow-hidden flex flex-col justify-between ${
+                  className={`rounded-xl border transition-all duration-200 overflow-hidden flex flex-col ${
                     isDark 
                       ? isPending
                         ? 'bg-slate-900 border-amber-600/70'
@@ -923,17 +808,48 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
                         >
                           {record.documentType[0]}
                         </div>
-                        <div>
-                          <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            {record.documentType === 'Bank' ? 'Bank Verification / ₹1 Verification' : `${record.documentType} Verification`}
-                          </h3>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              {record.documentType === 'Bank' ? 'Bank Verification / ₹1 Verification' : `${record.documentType} Verification`}
+                            </h3>
+                            <StatusBadge type="kyc" status={record.status} size="sm" />
+                          </div>
                           <p className="font-mono text-[11px] text-slate-500 font-medium">
                             {record.documentNumber}
                           </p>
                         </div>
                       </div>
 
-                      <StatusBadge type="kyc" status={record.status} size="sm" />
+                      {/* View Document opens the inspector, where the reviewer approves or rejects */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDocViewer(record, 'view')}
+                          className={`px-2.5 py-1 text-xs font-semibold rounded-md border flex items-center gap-1 transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-slate-900 hover:bg-slate-800 border-slate-750 text-slate-200'
+                              : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-700 shadow-2xs'
+                          }`}
+                          title="View document, then approve or reject"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-sky-500" />
+                          <span>View Document</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRecordForApiDetails(record)}
+                          className={`px-2.5 py-1 text-xs font-semibold rounded-md border flex items-center gap-1 transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-slate-900 hover:bg-slate-800 border-slate-750 text-slate-200'
+                              : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-700 shadow-2xs'
+                          }`}
+                          title="View full API response"
+                        >
+                          <Code className="w-3.5 h-3.5 text-sky-500" />
+                          <span>API</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -996,69 +912,6 @@ const KycVerificationDesk: React.FC<KycVerificationWorkspaceProps> = ({
                     </div>
                   </div>
 
-                  {/* Action Strip on Card */}
-                  <div className={`p-3 border-t flex items-center justify-between gap-2 ${
-                    isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-slate-50 border-slate-100'
-                  }`}>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleOpenDocViewer(record, 'view')}
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-md border flex items-center gap-1 transition-colors ${
-                          isDark 
-                            ? 'bg-slate-900 hover:bg-slate-800 border-slate-750 text-slate-200' 
-                            : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-700 shadow-2xs'
-                        }`}
-                      >
-                        <Eye className="w-3.5 h-3.5 text-sky-500" />
-                        <span>View Document</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleRecheck(record)}
-                        className={`px-2 py-1 text-xs font-semibold rounded-md border flex items-center gap-1 transition-colors ${
-                          isDark 
-                            ? 'bg-slate-900 hover:bg-slate-800 border-slate-750 text-slate-300' 
-                            : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-600 shadow-2xs'
-                        }`}
-                        title="Instant API Recheck"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5 text-sky-500" />
-                        <span>Recheck</span>
-                      </button>
-
-                      <button
-                        onClick={() => setSelectedRecordForApiDetails(record)}
-                        className={`p-1.5 rounded-md border transition-colors ${
-                          isDark 
-                            ? 'bg-slate-900 hover:bg-slate-800 border-slate-750 text-slate-400 hover:text-white' 
-                            : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-500 hover:text-slate-800 shadow-2xs'
-                        }`}
-                        title="View Full API Payload JSON"
-                      >
-                        <Code className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    {/* Decision Buttons */}
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => handleOpenDocViewer(record, 'reject')}
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-md border transition-colors ${
-                          isDark 
-                            ? 'bg-rose-950/60 hover:bg-rose-900/70 border-rose-800 text-rose-300' 
-                            : 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700'
-                        }`}
-                      >
-                        Reject
-                      </button>
-                      <button
-                        onClick={() => handleOpenDocViewer(record, 'approve')}
-                        className="px-3 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-md shadow-xs transition-colors"
-                      >
-                        Approve
-                      </button>
-                    </div>
-                  </div>
                 </div>
               );
             })}
@@ -1358,28 +1211,33 @@ export const KycVerificationWorkspace: React.FC<KycVerificationWorkspaceProps> =
   const reportsAccess = useFeatureAccess('kyc-reports');
   const [tab, setTab] = useState<'desk' | 'dashboard' | 'reports'>('desk');
   const showExtra = reportsAccess !== 'none';
-  const activeTab = showExtra ? tab : 'desk';
+  // Section access: each tab can be hidden per role; a hidden active tab falls back to the first visible one.
+  const visibleTabs = useVisibleTabs('kyc', [
+    { value: 'desk', label: 'Verification Desk' },
+    ...(showExtra
+      ? [
+          { value: 'dashboard', label: 'Dashboard' },
+          { value: 'reports', label: 'Reports' },
+        ]
+      : []),
+  ]);
+  const wanted = showExtra ? tab : 'desk';
+  const activeTab = (visibleTabs.some((t) => t.value === wanted) ? wanted : visibleTabs[0]?.value) as 'desk' | 'dashboard' | 'reports' | undefined;
+
+  const headerTabs = showExtra && activeTab ? (
+    <CategoryTabs
+      value={activeTab}
+      onChange={(v) => setTab(v as 'desk' | 'dashboard' | 'reports')}
+      tabs={visibleTabs}
+    />
+  ) : undefined;
 
   return (
     <div className="flex-1 flex flex-col">
-      {showExtra && (
-        <div className="cc-topbar border-b">
-          <div className="cc-container">
-            <CategoryTabs
-              value={activeTab}
-              onChange={(v) => setTab(v as 'desk' | 'dashboard' | 'reports')}
-              tabs={[
-                { value: 'desk', label: 'Verification Desk' },
-                { value: 'dashboard', label: 'Dashboard' },
-                { value: 'reports', label: 'Reports' },
-              ]}
-            />
-          </div>
-        </div>
-      )}
-      {activeTab === 'desk' && <KycVerificationDesk {...props} />}
-      {activeTab === 'dashboard' && <KycDashboardView candidates={props.candidates} />}
-      {activeTab === 'reports' && <KycReportsView candidates={props.candidates} />}
+      {!activeTab && <PageHeader icon={ShieldCheck} title="KYC Management" subtitle="No sections of this page are available for your role" />}
+      {activeTab === 'desk' && <KycVerificationDesk {...props} headerTabs={headerTabs} />}
+      {activeTab === 'dashboard' && <KycDashboardView candidates={props.candidates} headerTabs={headerTabs} />}
+      {activeTab === 'reports' && <KycReportsView candidates={props.candidates} headerTabs={headerTabs} />}
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { PageBody } from '../../components/page/PageBody';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { useVisibleTabs } from '../../access/sectionAccess';
 import { MasterSection, type FieldDef } from './MasterSection';
 import {
   activeNames,
@@ -38,6 +39,8 @@ const departmentOptions = (d: { vertical?: string; category?: string }) => activ
 
 export const OrgStructurePage: React.FC = () => {
   const [tab, setTab] = useState('verticals');
+  const tabs = useVisibleTabs('org-structure', TABS);
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value ?? '';
   const { message, showToast, hideToast } = useToast(3500);
 
   const verticalFields: FieldDef<Vertical>[] = [
@@ -71,9 +74,9 @@ export const OrgStructurePage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Network} title="Organization Structure" subtitle="Business verticals, categories, departments, job roles and designations" />
       <PageBody>
-        <CategoryTabs tabs={TABS} value={tab} onChange={setTab} />
+        {tabs.length > 0 && <CategoryTabs tabs={tabs} value={activeTab} onChange={setTab} />}
 
-        {tab === 'verticals' && (
+        {activeTab === 'verticals' && (
           <MasterSection<Vertical>
             noun="vertical"
             title="Business verticals"
@@ -94,7 +97,7 @@ export const OrgStructurePage: React.FC = () => {
             onToast={showToast}
           />
         )}
-        {tab === 'categories' && (
+        {activeTab === 'categories' && (
           <MasterSection<OrgCategory>
             noun="category"
             title="Categories"
@@ -119,7 +122,7 @@ export const OrgStructurePage: React.FC = () => {
             onToast={showToast}
           />
         )}
-        {tab === 'departments' && (
+        {activeTab === 'departments' && (
           <MasterSection<Department>
             noun="department"
             title="Departments"
@@ -146,7 +149,7 @@ export const OrgStructurePage: React.FC = () => {
             onToast={showToast}
           />
         )}
-        {tab === 'roles' && (
+        {activeTab === 'roles' && (
           <MasterSection<JobRole>
             noun="job role"
             title="Job roles"
@@ -174,7 +177,7 @@ export const OrgStructurePage: React.FC = () => {
             onToast={showToast}
           />
         )}
-        {tab === 'designations' && (
+        {activeTab === 'designations' && (
           <MasterSection<Designation>
             noun="designation"
             title="Designations"

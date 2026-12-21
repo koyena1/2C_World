@@ -6,6 +6,7 @@ import { KpiCard } from '../../components/page/KpiCard';
 import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection, useVisibleTabs } from '../../access/sectionAccess';
 import { useRole } from '../../context/RoleContext';
 import { todayIso } from '../../utils/today';
 import { KpiGrid } from '../clients/ClientUi';
@@ -16,13 +17,23 @@ import { CreditTab, GroupingTab } from './CreditInvoiceTabs';
 
 type TabId = 'slabs' | 'pass' | 'credit' | 'grouping';
 
+const TABS: { value: TabId; label: string }[] = [
+  { value: 'slabs', label: 'Rate Slabs' },
+  { value: 'pass', label: 'Wage & Increment Pass-through' },
+  { value: 'credit', label: 'Credit & PO Caps' },
+  { value: 'grouping', label: 'Invoice Grouping' },
+];
+
 /** Rate Cards, Credit & Invoices: rate slabs, wage and increment pass-through, credit and PO terms, invoice grouping. */
 export const RateCardsPage: React.FC = () => {
   const { slabs, passThrough, credit, grouping } = useBilling();
   const { role } = useRole();
   const canManage = role !== 'hrbp';
   const { message, showToast, hideToast } = useToast(4000);
-  const [tab, setTab] = useState<TabId>('slabs');
+  const [selectedTab, setTab] = useState<TabId>('slabs');
+  const visibleTabs = useVisibleTabs('contracts', TABS);
+  // A tab hidden for this role falls back to the first visible one.
+  const tab: TabId | undefined = visibleTabs.some((t) => t.value === selectedTab) ? selectedTab : visibleTabs[0]?.value;
 
   const today = todayIso();
   const liveSlabs = slabs.filter((s) => ruleState(s, today) === 'Active').length;
@@ -39,24 +50,16 @@ export const RateCardsPage: React.FC = () => {
     <div className="flex-1 flex flex-col">
       <PageHeader icon={Receipt} title="Contracts & Billing" subtitle="Rate Cards, Credit & Invoices: rate slabs, pass-through rules, credit terms and invoice grouping" />
       <PageBody>
+        <AccessSection view="contracts" id="rates-kpis">
         <KpiGrid>
           <KpiCard label="Live rate slabs" value={String(liveSlabs)} detail={`${new Set(slabs.map((s) => s.clientId)).size} clients with rate cards`} icon={Layers} tone="info" />
           <KpiCard label="Pass-through rules" value={String(livePass)} detail={`${passThrough.length - livePass} inactive`} icon={Repeat} tone="violet" />
           <KpiCard label="Credit exposure" value={fmtInrShort(exposure)} detail={`of ${fmtInrShort(limit)} total limit`} icon={Landmark} tone="teal" />
           <KpiCard label="Credit at risk" value={String(atRisk)} detail={`${over} over limit · ${grouping.length} clients with invoice grouping`} icon={AlertTriangle} tone={over > 0 ? 'bad' : atRisk > 0 ? 'warn' : 'good'} onClick={() => setTab('credit')} />
         </KpiGrid>
+        </AccessSection>
 
-        <CategoryTabs
-          value={tab}
-          onChange={(v) => setTab(v as TabId)}
-          selectBelow="md"
-          tabs={[
-            { value: 'slabs', label: 'Rate Slabs' },
-            { value: 'pass', label: 'Wage & Increment Pass-through' },
-            { value: 'credit', label: 'Credit & PO Caps' },
-            { value: 'grouping', label: 'Invoice Grouping' },
-          ]}
-        />
+        {tab && <CategoryTabs value={tab} onChange={(v) => setTab(v as TabId)} selectBelow="md" tabs={visibleTabs} />}
 
         {tab === 'slabs' && <RateSlabsTab {...props} />}
         {tab === 'pass' && <PassThroughTab {...props} />}

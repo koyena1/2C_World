@@ -9,6 +9,7 @@ import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
 import { useRole } from '../../context/RoleContext';
+import { AccessSection, useVisibleTabs } from '../../access/sectionAccess';
 import { Chip } from '../dashboard/command-center/shared';
 import { CONTACT_DEPARTMENTS, SPOC_TYPES, type ContactDepartment, type MasterStatus, type Spoc, type SpocType } from '../../data/mockClientData';
 import { clientName, clientService, locationName, useClientData, useClientFocus } from './clientStore';
@@ -301,6 +302,7 @@ const ContactsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
         subtitle="Contacts, departments and escalation matrix for each client and location"
         actions={
           <>
+            <AccessSection view="client-spocs" id="export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -329,10 +331,13 @@ const ContactsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             {canManage && (
+              <AccessSection view="client-spocs" id="add-contact">
               <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
                 <Plus className="w-3.5 h-3.5" /> Add Contact
               </button>
+              </AccessSection>
             )}
           </>
         }
@@ -340,13 +345,16 @@ const ContactsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
       <PageBody>
         {tabs}
         {!canManage && <ViewOnlyNote />}
+        <AccessSection view="client-spocs" id="contact-kpis">
         <KpiGrid>
           <KpiCard label="Total contacts" value={String(data.spocs.length)} detail={`${new Set(data.spocs.map((s) => s.clientId)).size} clients covered`} icon={Users} tone="info" />
           <KpiCard label="Active contacts" value={String(active.length)} detail="Reachable contacts" icon={CheckCircle2} tone="good" />
           <KpiCard label="Clients with a contact" value={`${activeClients.length - uncovered}/${activeClients.length}`} detail="Active clients" icon={Building2} tone="violet" />
           <KpiCard label="Clients without contact" value={String(uncovered)} detail={uncovered ? 'Add an active contact' : 'All covered'} icon={AlertTriangle} tone={uncovered ? 'warn' : 'good'} />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="client-spocs" id="client-contacts">
         <SectionCard title="Client contacts" subtitle="Name, designation, department, email and phones per client and location">
           <FilterBar className="lg:grid-cols-3 xl:grid-cols-6">
             <SearchBox value={search} onChange={setSearch} placeholder="Search name, email or phone" />
@@ -461,6 +469,7 @@ const ContactsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="contacts" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {viewing && <SpocView spocId={viewing} canManage={canManage} onClose={() => setViewing(null)} onEdit={(s) => setEditing(s)} />}
@@ -502,9 +511,19 @@ const TABS: { value: SpocTab; label: string }[] = [
 ];
 
 export const SpocsPage: React.FC = () => {
-  const [tab, setTab] = useState<SpocTab>('contacts');
+  const [selectedTab, setTab] = useState<SpocTab>('contacts');
   const [matrixClient, setMatrixClient] = useState('all');
-  const tabs = <CategoryTabs tabs={TABS} value={tab} onChange={(v) => { setMatrixClient('all'); setTab(v as SpocTab); }} />;
+  const visibleTabs = useVisibleTabs('client-spocs', TABS);
+  // A tab hidden for this role falls back to the first visible one.
+  const tab: SpocTab | undefined = visibleTabs.some((t) => t.value === selectedTab) ? selectedTab : visibleTabs[0]?.value;
+  const tabs = <CategoryTabs tabs={visibleTabs} value={tab ?? ''} onChange={(v) => { setMatrixClient('all'); setTab(v as SpocTab); }} />;
+
+  if (!tab)
+    return (
+      <div className="flex-1 flex flex-col">
+        <PageHeader icon={Users} title="Client SPOC Manage" subtitle="Contacts, departments and escalation matrix for each client and location" />
+      </div>
+    );
 
   if (tab === 'matrix') return <EscalationMatrixTab tabs={tabs} initialClient={matrixClient} />;
   if (tab === 'overview')

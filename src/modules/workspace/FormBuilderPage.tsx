@@ -6,6 +6,7 @@ import { CategoryTabs } from '../../components/page/CategoryTabs';
 import { SectionCard } from '../../components/page/SectionCard';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { ActionBtn, ConfirmDialog, EmptyRow, exportRowsCsv, Field, FormError, Modal, PagerBar, RowActions, usePaging } from '../clients/ClientUi';
 import { createListStore, today } from './listStore';
 
@@ -213,12 +214,17 @@ export const FormBuilderPage: React.FC = () => {
         subtitle="Build custom forms (registration, referral, feedback) with your own fields"
         actions={
           <>
+            <AccessSection view="form-builder" id="data-export">
             <button type="button" className="cc-btn cc-btn-secondary" onClick={() => exportRowsCsv('forms.csv', ['Form', 'Fields', 'Auth required', 'Created'], forms.map((f) => [f.title, f.fields.length, f.authRequired ? 'Yes' : 'No', f.createdOn]))}>Data Export</button>
+            </AccessSection>
+            <AccessSection view="form-builder" id="build-form">
             <button type="button" className="cc-btn cc-btn-primary" onClick={() => setMode('new')}><Plus className="w-3.5 h-3.5" /> Build Form</button>
+            </AccessSection>
           </>
         }
       />
       <PageBody>
+        <AccessSection view="form-builder" id="form-list">
         <SectionCard title="Form list" subtitle="Edit, preview or delete a form">
           <div className="cc-table-wrap">
             <table className="cc-table min-w-[640px]">
@@ -246,6 +252,7 @@ export const FormBuilderPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={forms.length} label="forms" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
       {previewing && <Preview form={previewing} onClose={() => setPreviewing(null)} />}
       {removing && <ConfirmDialog title="Delete form?" danger confirmLabel="Delete" message={<>Delete <strong>{removing.title}</strong>? Its public link stops working.</>} onConfirm={() => { formStore.remove(removing.id); showToast('Form deleted.'); }} onClose={() => setRemoving(null)} />}

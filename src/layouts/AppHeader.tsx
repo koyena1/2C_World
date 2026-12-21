@@ -28,10 +28,16 @@ const ROOT_LABEL = '2COMS Connect';
  * Top bar of the main area (it starts right after the sidebar):
  * breadcrumb on the left, theme toggle and profile menu on the right.
  */
+/** Pages that are reachable but have no sidebar link, so the breadcrumb still names them. */
+const HIDDEN_VIEW_LABELS: Record<string, string> = {
+  profile: 'Candidate Details',
+  invite: 'Send Invitation',
+};
+
 export const AppHeader: React.FC<AppHeaderProps> = ({ currentView, role, onGoHome, onOpenMenu, onLogout }) => {
   const { isDark } = useTheme();
   const isDashboard = currentView === 'dashboard' || currentView === 'overview';
-  const page = findItemForView(SIDEBAR_GROUPS, currentView)?.item.label ?? 'Dashboard';
+  const page = findItemForView(SIDEBAR_GROUPS, currentView)?.item.label ?? HIDDEN_VIEW_LABELS[currentView] ?? 'Dashboard';
 
   return (
     <header className={`h-[var(--app-header-height)] shrink-0 border-b sticky top-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 transition-colors duration-150 ${

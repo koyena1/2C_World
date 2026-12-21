@@ -21,6 +21,7 @@ export type OverviewTileId =
   | 'pending-actions'
   | 'in-progress'
   | 'kyc-verified'
+  | 'kyc-pending'
   | 'pending-offers'
   | 'blockers'
   | 'upcoming'
@@ -72,13 +73,15 @@ interface Inputs {
 export const buildOverviewDetail = (id: OverviewTileId, { candidates, allCandidates, scope, refDate, actions }: Inputs): KpiDetailData => {
   switch (id) {
     case 'total':
-      return candidateDetail('Total Candidates', candidates);
+      return candidateDetail('New Candidates (this period)', candidates);
     case 'joined':
       return candidateDetail('Joined', candidates.filter((c) => c.joiningStatus === 'Joined'));
     case 'in-progress':
       return candidateDetail('In Progress', candidates.filter(isActive));
     case 'kyc-verified':
       return candidateDetail('KYC Verified', candidates.filter((c) => c.overallKycStatus === 'Verified'));
+    case 'kyc-pending':
+      return candidateDetail('KYC Pending', candidates.filter((c) => c.overallKycStatus !== 'Verified'), { key: 'kyc', label: 'KYC Status' }, (c) => ({ kyc: c.overallKycStatus }));
     case 'pending-offers':
       return candidateDetail('Pending Offers', candidates.filter(isAwaitingOffer), { key: 'offer', label: 'Offer Letter' }, (c) => ({
         offer: c.letters.some((l) => l.status === 'Pending Acceptance') ? 'Unsigned' : c.letters.length === 0 ? 'Not issued' : 'Draft',

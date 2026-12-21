@@ -7,6 +7,7 @@ import { SectionCard } from '../../components/page/SectionCard';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../hooks/useToast';
+import { AccessSection } from '../../access/sectionAccess';
 import { useRole } from '../../context/RoleContext';
 import { STATE_CITIES } from '../../data/mockClientData';
 import { todayIso } from '../../utils/today';
@@ -287,6 +288,7 @@ export const RegistrationsPage: React.FC = () => {
         subtitle="Statutory Registrations: CLRA, PF, ESIC and NAPS establishment IDs by legal entity and state"
         actions={
           <>
+            <AccessSection view="legal-entities" id="registrations-export">
             <button
               type="button"
               className="cc-btn cc-btn-secondary"
@@ -300,22 +302,28 @@ export const RegistrationsPage: React.FC = () => {
             >
               <Download className="w-3.5 h-3.5" /> Export
             </button>
+            </AccessSection>
             {canManage && (
+              <AccessSection view="legal-entities" id="registrations-add">
               <button type="button" className="cc-btn cc-btn-primary" onClick={() => setEditing('new')}>
                 <Plus className="w-3.5 h-3.5" /> Add Registration
               </button>
+              </AccessSection>
             )}
           </>
         }
       />
       <PageBody>
+        <AccessSection view="legal-entities" id="registrations-kpis">
         <KpiGrid>
           <KpiCard label="Registrations" value={String(data.registrations.length)} detail={`${statesUsed.length} states · ${REGISTRATION_TYPES.length} types`} icon={ShieldCheck} tone="info" />
           <KpiCard label="Active" value={String(count('Active'))} detail={`${count('Inactive')} inactive`} icon={CheckCircle2} tone="good" onClick={() => setStatus('Active')} active={status === 'Active'} />
           <KpiCard label="Expiring / expired" value={String(count('Expiring Soon') + count('Expired'))} detail={`${count('Expiring Soon')} due in ${EXPIRY_WINDOW_DAYS} days · ${count('Expired')} expired`} icon={CalendarClock} tone="warn" onClick={() => setStatus(count('Expired') > 0 ? 'Expired' : 'Expiring Soon')} active={status === 'Expired' || status === 'Expiring Soon'} />
           <KpiCard label="Certificates missing" value={String(missingDocs)} detail="Active registrations" icon={FileWarning} tone="bad" onClick={() => setDoc(doc === 'missing' ? 'all' : 'missing')} active={doc === 'missing'} />
         </KpiGrid>
+        </AccessSection>
 
+        <AccessSection view="legal-entities" id="registrations-table">
         <SectionCard title="Statutory Registrations" subtitle="One entity can hold several registrations in each state; every number is unique within its type">
           <FilterBar className="lg:grid-cols-6">
             <SearchBox value={search} onChange={setSearch} placeholder="Search number, entity or city" />
@@ -429,6 +437,7 @@ export const RegistrationsPage: React.FC = () => {
           </div>
           <PagerBar page={page} totalPages={totalPages} total={rows.length} label="registrations" onPage={setPage} />
         </SectionCard>
+        </AccessSection>
       </PageBody>
 
       {editing && <RegistrationDialog reg={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={showToast} />}

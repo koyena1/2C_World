@@ -10,6 +10,7 @@ import { useToast } from '../../hooks/useToast';
 import { Chip } from '../dashboard/command-center/shared';
 import { ActionBtn, EmptyRow, exportRowsCsv, Field, FilterBar, FormError, KpiGrid, Modal, PagerBar, RowActions, SearchBox, usePaging, formatDate } from '../clients/ClientUi';
 import { createListStore } from '../workspace/listStore';
+import { AccessSection } from '../../access/sectionAccess';
 
 type RejoinStatus = 'Pending' | 'Approved' | 'Rejected';
 export interface RejoinRequest {
@@ -90,16 +91,20 @@ export const RejoinRequestsPage: React.FC = () => {
       <PageHeader icon={RotateCcw} title="Rejoin Request" subtitle="Former employees asking to rejoin; approve or reject each request" />
       <PageBody>
         <div className="space-y-4">
+          <AccessSection view="rejoin-requests" id="kpi-cards">
           <KpiGrid>
             <KpiCard label="Requests" value={String(all.length)} detail="All rejoin requests" icon={RotateCcw} tone="info" />
             <KpiCard label="Pending" value={String(n('Pending'))} detail="Waiting for a decision" icon={Clock} tone="warn" />
             <KpiCard label="Approved" value={String(n('Approved'))} detail="Can be re-onboarded" icon={CheckCircle2} tone="good" />
             <KpiCard label="Rejected" value={String(n('Rejected'))} detail="Not taken back" icon={XCircle} tone="bad" />
           </KpiGrid>
+          </AccessSection>
+          <AccessSection view="rejoin-requests" id="requests-table">
           <SectionCard
             title="Rejoin requests"
             subtitle="Check the exit type and cooling-off in Contract & Exit before approving"
             action={
+              <AccessSection view="rejoin-requests" id="export">
               <button
                 type="button"
                 className="cc-btn cc-btn-secondary"
@@ -107,6 +112,7 @@ export const RejoinRequestsPage: React.FC = () => {
               >
                 <Download className="w-3.5 h-3.5" /> Export
               </button>
+              </AccessSection>
             }
           >
             <FilterBar className="lg:grid-cols-3">
@@ -152,6 +158,7 @@ export const RejoinRequestsPage: React.FC = () => {
             </div>
             <PagerBar page={page} totalPages={totalPages} total={rows.length} label="requests" onPage={setPage} />
           </SectionCard>
+          </AccessSection>
         </div>
       </PageBody>
       {deciding && <Decide r={deciding.r} approve={deciding.approve} onClose={() => setDeciding(null)} onDone={showToast} />}

@@ -1,0 +1,39 @@
+import { useState } from 'react';
+import { CategoryTabs } from '../../components/page/CategoryTabs';
+import { useVisibleTabs } from '../../access/sectionAccess';
+import { EntitiesPage } from './EntitiesPage';
+import { RegistrationsPage } from './RegistrationsPage';
+import { SeriesPage } from './SeriesPage';
+
+const SECTIONS = [
+  { value: 'entities', label: 'Entity & Tax IDs' },
+  { value: 'statutory', label: 'Statutory IDs & Invoice Series' },
+];
+const SUBS = [
+  { value: 'registrations', label: 'Statutory Registrations' },
+  { value: 'series', label: 'Invoice Series' },
+];
+
+/** Legal & Tax Entities: UI-08 (Entity & Tax IDs) and UI-09 (Statutory IDs & Invoice Series). */
+export const LegalModule = () => {
+  const [selectedSection, setSection] = useState('entities');
+  const [selectedSub, setSub] = useState('registrations');
+  const sections = useVisibleTabs('legal-entities', SECTIONS);
+  const subs = useVisibleTabs('legal-entities', SUBS);
+  // A tab hidden for this role falls back to the first visible one; none visible renders no body.
+  const section = (sections.some((t) => t.value === selectedSection) ? selectedSection : sections[0]?.value);
+  const sub = (subs.some((t) => t.value === selectedSub) ? selectedSub : subs[0]?.value);
+  return (
+    <div className="flex-1 flex flex-col min-w-0">
+      <div className="cc-topbar border-b">
+        <div className="cc-container">
+          <CategoryTabs tabs={sections} value={section ?? ''} onChange={(v) => setSection(v)} selectBelow="md" />
+          {section === 'statutory' && sub && <CategoryTabs tabs={subs} value={sub} onChange={(v) => setSub(v)} selectBelow="md" />}
+        </div>
+      </div>
+      {section === 'entities' && <EntitiesPage />}
+      {section === 'statutory' && sub === 'registrations' && <RegistrationsPage />}
+      {section === 'statutory' && sub === 'series' && <SeriesPage />}
+    </div>
+  );
+};

@@ -32,6 +32,7 @@ const ROOT_LABEL = '2COMS Connect';
 const HIDDEN_VIEW_LABELS: Record<string, string> = {
   profile: 'Candidate Details',
   invite: 'Send Invitation',
+  'candidate-bulk-upload': 'Candidate Bulk Upload',
 };
 
 export const AppHeader: React.FC<AppHeaderProps> = ({ currentView, role, onGoHome, onOpenMenu, onLogout }) => {

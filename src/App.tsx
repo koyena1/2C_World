@@ -11,6 +11,7 @@ import { CandidateDirectory } from './modules/directory/CandidateDirectory';
 import { OfferLettersPage } from './modules/directory/OfferLettersPage';
 import { AddCandidateModal } from './modules/invite/AddCandidateModal';
 import { BulkImportView } from './modules/import/BulkImportView';
+import { CandidateBulkUploadPage } from './modules/import/CandidateBulkUploadPage';
 import { KycVerificationWorkspace } from './modules/kyc/KycVerificationWorkspace';
 import { CandidateProfile360 } from './modules/profile/CandidateProfile360';
 import { AttendanceModule } from './modules/attendance/AttendanceModule';
@@ -188,7 +189,7 @@ function AppContent() {
         <CandidateDirectory
           candidates={candidates}
           onOpenInviteModal={() => setIsInviteModalOpen(true)}
-          onOpenBulkImport={() => goTo('import')}
+          onOpenBulkImport={() => goTo('candidate-bulk-upload')}
           onCandidateUpdate={(updated) => {
             setCandidates((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
             setSelectedCandidate((cur) => (cur.id === updated.id ? updated : cur));
@@ -205,6 +206,18 @@ function AppContent() {
       )}
 
       {currentView === 'import' && <BulkImportView />}
+
+      {currentView === 'candidate-bulk-upload' && (
+        <CandidateBulkUploadPage
+          candidates={candidates}
+          onBack={() => goTo('directory')}
+          onShowToast={showToast}
+          onImportCandidates={(rows) => {
+            const created = rows.map((r) => ({ ...createCandidateFromInvite(r), ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) }) as Candidate);
+            setCandidates((prev) => [...created, ...prev]);
+          }}
+        />
+      )}
 
       {currentView === 'kyc' && (
         <KycVerificationWorkspace

@@ -10,6 +10,7 @@ export const VIEW_PATHS: Record<string, string> = {
   'offer-letters': '/offer-letters',
   'rejoin-requests': '/rejoin-requests',
   import: '/bulk-import',
+  'candidate-bulk-upload': '/candidate-bulk-upload',
   kyc: '/kyc-verification',
   'id-cards': '/id-card-management',
   clients: '/clients',

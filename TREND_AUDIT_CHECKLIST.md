@@ -1,7 +1,7 @@
 # KPI trend indicators: audit checklist
 
 Comparison: today (5 Oct 2026, the dashboard reference date) vs one month earlier (5 Sep 2026).
-The earlier value is not stored anywhere, so it is rebuilt from dated records (`src/utils/candidateTrends.ts`)
+The earlier value is not stored anywhere, so it is rebuilt from dated records (`src/utils/candidateTrends.js`)
 and passed through the same KPI logic the card uses today. No percentage is hardcoded.
 
 Reading the badge: green = good for the business, red = bad.

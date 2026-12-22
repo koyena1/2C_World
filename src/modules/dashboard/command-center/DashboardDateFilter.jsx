@@ -1,0 +1,8 @@
+import { useDashboardDate } from '../DashboardDateContext';
+import { DateRangeFilter } from './DateRangeFilter';
+
+/** Header-bound date filter wired to the dashboard's single date state. */
+export const DashboardDateFilter = () => {
+  const { preset, range, setRange } = useDashboardDate();
+  return <DateRangeFilter preset={preset} range={range} onChange={setRange} />;
+};

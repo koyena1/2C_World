@@ -569,7 +569,11 @@ export const CandidateDirectory: React.FC<CandidateDirectoryProps> = ({
                 <button
                   type="button"
                   onClick={onOpenBulkImport}
-                  className="cc-btn cc-btn-secondary px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
+                  className={`cc-btn px-4 py-2 text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer border shadow-2xs transition-colors ${
+                    isDark
+                      ? 'bg-sky-950/80 text-sky-300 border-sky-800 hover:bg-sky-600 hover:text-white'
+                      : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-600 hover:text-white'
+                  }`}
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>Bulk Import</span>

@@ -36,7 +36,6 @@ import {
   ReceiptIndianRupee,
   Settings,
   ShieldCheck,
-  UploadCloud,
   UserRound,
   Wallet,
   Scale,
@@ -130,12 +129,6 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
             label: 'Rejoin Request',
             viewId: 'rejoin-requests',
             icon: RotateCcw,
-          },
-          {
-            id: 'import',
-            label: 'Bulk Import',
-            viewId: 'import',
-            icon: UploadCloud,
           },
           {
             id: 'id-cards',

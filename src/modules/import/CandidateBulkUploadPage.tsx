@@ -8,7 +8,6 @@ import {
   Info,
   Loader2,
   RefreshCw,
-  Sparkles,
   UploadCloud,
   X,
   XCircle,
@@ -240,13 +239,14 @@ const buildErrorSheet = (rows: ParsedRow[]): Blob =>
     },
   ]);
 
-const buildTemplate = (): Blob =>
+/** Template; pass sample rows to get a filled example file instead of a single example row. */
+const buildTemplate = (sampleRows?: string[][]): Blob =>
   buildXlsx([
     {
       name: 'Candidates',
       freezeHeader: true,
       widths: COLUMNS.map((c) => c.width),
-      rows: [headerRow(), COLUMNS.map((c) => ({ value: c.example }))],
+      rows: [headerRow(), ...(sampleRows ?? [COLUMNS.map((c) => c.example)]).map((r) => r.map((value) => ({ value })))],
     },
     {
       name: 'Instructions',
@@ -482,9 +482,9 @@ export const CandidateBulkUploadPage: React.FC<CandidateBulkUploadPageProps> = (
     }
   };
 
-  const handleLoadSample = () => {
-    setFileError(null);
-    loadMatrix([COLUMNS.map((c) => c.header), ...SAMPLE_ROWS], 'Candidate_Bulk_Upload_Sample.xlsx', '18.4 KB', true);
+  /** A filled example in the exact upload format (only rows that pass validation). */
+  const handleDownloadSample = () => {
+    downloadBlob(buildTemplate([0, 1, 5, 7, 9, 12, 13].map((i) => SAMPLE_ROWS[i])), 'Candidate_Bulk_Upload_Sample.xlsx');
   };
 
   const handleClear = () => {
@@ -557,21 +557,19 @@ export const CandidateBulkUploadPage: React.FC<CandidateBulkUploadPageProps> = (
   return (
     <div className="flex flex-col min-h-full">
       <PageHeader
-        icon={UploadCloud}
+        leading={
+          <button
+            type="button"
+            onClick={onBack}
+            title="Back to Candidate List"
+            aria-label="Back to Candidate List"
+            className="cc-btn cc-btn-secondary !w-9 !h-9 !p-0 justify-center rounded-xl shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+        }
         title="Candidate Bulk Upload"
         subtitle="Upload many candidates at once from an Excel or CSV file"
-        actions={
-          <>
-            <button type="button" onClick={onBack} className="cc-btn cc-btn-secondary">
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Candidate List</span>
-            </button>
-            <button type="button" onClick={() => downloadBlob(buildTemplate(), 'Candidate_Bulk_Upload_Template.xlsx')} className="cc-btn cc-btn-primary">
-              <Download className="w-3.5 h-3.5" />
-              <span>Download Template</span>
-            </button>
-          </>
-        }
       />
 
       <PageBody>
@@ -580,13 +578,11 @@ export const CandidateBulkUploadPage: React.FC<CandidateBulkUploadPageProps> = (
           title="Upload Filled Excel / CSV File"
           subtitle="Accepted formats: .xlsx, .csv · Max file size: 10 MB · Header row must match the template"
           action={
-            !file && (
-              <button type="button" onClick={handleLoadSample} className="cc-btn cc-btn-tone tone-info">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Load Sample File</span>
-                <span className="sm:hidden">Sample</span>
-              </button>
-            )
+            <button type="button" onClick={handleDownloadSample} className="cc-btn cc-btn-tone tone-info">
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Download Sample Excel Format</span>
+              <span className="sm:hidden">Sample Excel</span>
+            </button>
           }
         >
           <input
